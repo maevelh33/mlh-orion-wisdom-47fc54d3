@@ -125,6 +125,7 @@ const Confidentialite = () => (
         "Prénom pour la dédicace, si vous en indiquez un.",
         "Historique de commandes : pour afficher vos achats et leur statut.",
         "Formation : les leçons terminées et vos notes personnelles, pour suivre votre avancement. Vos notes ne sont visibles que par vous.",
+        "Séjours Orion : vos prénom, nom, e-mail, téléphone et message, lorsque vous réservez un appel découverte, pour vous appeler et organiser votre séjour.",
       ]}
     />
     <P>Vos données bancaires sont saisies directement chez Stripe et ne transitent jamais par ce site.</P>
@@ -141,7 +142,8 @@ const Confidentialite = () => (
     <H>Durée de conservation</H>
     <P>
       Les données de commande sont conservées 10 ans, durée imposée pour les pièces comptables. Le compte client est conservé tant qu'il est
-      utilisé, et supprimé sur simple demande.
+      utilisé, et supprimé sur simple demande. Les demandes d'appel découverte des Séjours Orion sont conservées 3 ans après le dernier
+      échange, puis supprimées.
     </P>
     <H>Vos droits</H>
     <P>

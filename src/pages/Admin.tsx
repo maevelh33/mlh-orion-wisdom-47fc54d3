@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { displayStatus, formatLabel, formatPrice, type Format, type Order, type Product } from "@/lib/shop";
 import { useProducts } from "@/shop/useShop";
 import AdminFormation from "@/shop/AdminFormation";
+import AdminSejours from "@/shop/AdminSejours";
 import { Eyebrow, formatDate, Notice, PageShell, PrimaryButton, SecondaryButton, StatusBadge, Title } from "@/shop/ui";
 
 interface ProfileRow {
@@ -653,6 +654,7 @@ const tabs = [
   { id: "customers", label: "Clients", Component: CustomersTab },
   { id: "books", label: "Livres", Component: BooksTab },
   { id: "formation", label: "Formation", Component: AdminFormation },
+  { id: "sejours", label: "Séjours", Component: AdminSejours },
   { id: "tools", label: "Outils", Component: ToolsTab },
 ] as const;
 

@@ -36,7 +36,7 @@ const button = (href: string, label: string) =>
   `<a href="${esc(href)}" style="display:inline-block;background:${C.bordeaux};color:${C.paper};text-decoration:none;font-family:Arial,sans-serif;font-size:13px;letter-spacing:3px;text-transform:uppercase;padding:14px 28px">${esc(label)}</a>`;
 
 /** Mise en page commune : logo, contenu, pied de page. */
-export const layout = (title: string, body: string, site: string) => `<!doctype html>
+export const layout = (title: string, body: string, site: string, note = "Vous recevez cet e-mail suite à votre commande.") => `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title></head>
 <body style="margin:0;background:${C.cream};padding:32px 16px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
@@ -51,7 +51,7 @@ export const layout = (title: string, body: string, site: string) => `<!doctype 
       </td></tr>
       <tr><td style="padding:20px 40px;border-top:1px solid ${C.line};font-family:Arial,sans-serif;font-size:12px;color:${C.muted};text-align:center">
         Maëve Orion — <a href="${esc(site)}" style="color:${C.muted}">mlhorion.com</a><br>
-        Vous recevez cet e-mail suite à votre commande.
+        ${esc(note)}
       </td></tr>
     </table>
   </td></tr></table>
@@ -247,4 +247,54 @@ export const courseInvitationEmail = (enrollment: Pick<Enrollment, "email" | "cu
       site,
     ),
   };
+};
+
+// ---------------------------------------------------------------------------
+// Séjours Orion : appel découverte
+// ---------------------------------------------------------------------------
+export interface AppelResume {
+  prenom: string;
+  nom: string;
+  email: string;
+  telephone: string;
+  message: string;
+  sejourTitre: string | null;
+  /** « samedi 5 décembre à 18 h 00 (heure de Paris) », ou null si aucun créneau choisi. */
+  quand: string | null;
+  disponibilites: string;
+}
+
+const SEJOURS_NOTE = "Vous recevez cet e-mail suite à votre demande d'appel découverte pour les Séjours Orion.";
+
+export const appelConfirmationEmail = (a: AppelResume, site: string): Email => {
+  const sujet = a.sejourTitre ? `le ${esc(a.sejourTitre.charAt(0).toLowerCase() + a.sejourTitre.slice(1))}` : "les Séjours Orion";
+  const body = [
+    p(`Bonjour ${esc(a.prenom)},`),
+    p(`Merci pour votre intérêt pour ${sujet}. Votre appel découverte est bien noté.`),
+    a.quand
+      ? p(`<strong style="color:${C.ink}">Je vous appellerai ${esc(a.quand)}</strong>, au ${esc(a.telephone)}. L'appel dure environ 15 minutes et il est entièrement gratuit.`)
+      : p(`Je vous recontacte très vite au ${esc(a.telephone)} pour fixer ensemble le moment de notre appel (15 minutes, entièrement gratuit).`),
+    p("Ce sera l'occasion de répondre à toutes vos questions sur le lieu, les chambres et le déroulé du séjour, et de vérifier ensemble qu'il vous ressemble. Rien à préparer : venez simplement comme vous êtes."),
+    p("Un empêchement ? Répondez simplement à cet e-mail."),
+    `<p style="margin:24px 0 0">${button(`${site}/sejours`, "Revoir les séjours")}</p>`,
+  ].join("");
+  return { to: a.email, toName: `${a.prenom} ${a.nom}`, subject: "Votre appel découverte — Séjours Orion", html: layout("Votre appel est réservé", body, site, SEJOURS_NOTE) };
+};
+
+/** Prévient l'administratrice d'une nouvelle demande d'appel. */
+export const appelNotificationEmail = (to: string, a: AppelResume, site: string): Email => {
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:8px 0;border-bottom:1px solid ${C.line};width:38%">${label}</td><td style="padding:8px 0;border-bottom:1px solid ${C.line};color:${C.ink}">${value}</td></tr>`;
+  const body = [
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">`,
+    row("Séjour", esc(a.sejourTitre ?? "Non précisé")),
+    row("Nom", esc(`${a.prenom} ${a.nom}`)),
+    row("E-mail", `<a href="mailto:${esc(a.email)}" style="color:${C.bordeaux}">${esc(a.email)}</a>`),
+    row("Téléphone", `<a href="tel:${esc(a.telephone.replace(/[^\d+]/g, ""))}" style="color:${C.bordeaux}">${esc(a.telephone)}</a>`),
+    row("Appel", esc(a.quand ?? `À fixer — disponibilités : ${a.disponibilites || "non précisées"}`)),
+    a.message ? row("Message", esc(a.message).replace(/\n/g, "<br>")) : "",
+    `</table>`,
+    `<p style="margin:0">${button(`${site}/admin`, "Ouvrir l'administration")}</p>`,
+  ].join("");
+  return { to, subject: `Nouvel appel découverte : ${a.prenom} ${a.nom}`, html: layout("Nouvelle demande d'appel", body, site, "Notification de l'administration des Séjours Orion.") };
 };

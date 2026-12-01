@@ -21,6 +21,8 @@ const Compte = lazy(() => import("./pages/Compte"));
 const Lecture = lazy(() => import("./pages/Lecture"));
 const Formation = lazy(() => import("./pages/Formation"));
 const Sejours = lazy(() => import("./pages/Sejours"));
+const SejourDetail = lazy(() => import("./pages/SejourDetail"));
+const SejourAppel = lazy(() => import("./pages/SejourAppel"));
 const FormationEspace = lazy(() => import("./pages/FormationEspace"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Legal = lazy(() => import("./pages/Legal"));
@@ -46,6 +48,8 @@ const App = () => (
                 <Route path="/livres/:slug/precommander" element={<Precommande />} />
                 <Route path="/formation" element={<Formation />} />
                 <Route path="/sejours" element={<Sejours />} />
+                <Route path="/sejours/:id" element={<SejourDetail />} />
+                <Route path="/sejours/:id/appel" element={<SejourAppel />} />
                 <Route path="/connexion" element={<Connexion />} />
                 <Route
                   path="/compte"

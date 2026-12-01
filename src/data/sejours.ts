@@ -1,107 +1,35 @@
-// Contenu de l'espace « Séjours Orion » (page /sejours et bandeau de l'accueil).
-// Pour ajouter, retirer ou modifier un séjour, il suffit de changer la liste `sejours`.
-// Aucun prix ici : les tarifs sont réservés aux inscrits de la liste prioritaire.
+// Textes fixes de l'espace « Séjours Orion » (page /sejours et bandeau de l'accueil).
+// Les séjours eux-mêmes (titres, photos, chambres, prix, activités) se modifient
+// dans l'administration, onglet « Séjours ». La liste ci-dessous ne sert que
+// tant que la base de données n'est pas joignable.
+import type { SejourCarte } from "@/lib/sejours";
 
-/** Formulaire Google « liste prioritaire » : chaque bouton « Ça m'intéresse » y mène. */
+/** Formulaire Google « liste prioritaire » (bouton du haut et de la fin de page). */
 export const LISTE_PRIORITAIRE_URL =
   "https://docs.google.com/forms/d/1vjUoZ9i-QixiClRw4Upn1-vR735kipqAjzWgc26OKSs/viewform";
 
 export const signature = "Séjours, rencontres et conversations dans des lieux d'exception";
 
-export type Sejour = {
-  /** Identifiant court, sans espace. */
-  slug: string;
-  lieu: string;
-  titre: string;
-  format: string;
-  saison: string;
-  theme: string;
-  description: string;
-  /** « ouvert » met le séjour en avant comme prochain départ. */
-  statut: "ouvert" | "envisage";
-  /** Couleurs de l'image floutée (en attendant les photos du lieu). */
-  ambiance: [string, string, string];
-};
+const carte = (id: string, titre: string, sous_titre: string, resume: string, ambiance: string[], statut: SejourCarte["statut"] = "envisage"): SejourCarte => ({
+  id,
+  titre,
+  sous_titre,
+  resume,
+  statut,
+  format: "",
+  ambiance,
+  couverture: null,
+  couverture_confirmee: null,
+});
 
-export const sejours: Sejour[] = [
-  {
-    slug: "chalet",
-    lieu: "Montagne",
-    titre: "La Montagne magique",
-    format: "Long week-end ou semaine",
-    saison: "Hiver 2027",
-    theme: "Le temps, le silence, les grandes conversations au coin du feu",
-    description:
-      "Un chalet sous la neige, une cheminée, des lectures partagées et des soirées qui s'étirent. Le premier séjour Orion.",
-    statut: "ouvert",
-    ambiance: ["#dfe7ef", "#7d8fa6", "#4a3326"],
-  },
-  {
-    slug: "chateau",
-    lieu: "Val de Loire",
-    titre: "Le Printemps des poètes",
-    format: "Semaine",
-    saison: "Printemps",
-    theme: "La Renaissance, Ronsard, la beauté et l'éphémère",
-    description: "Quelques jours dans un château, entre jardins, bibliothèque et longues promenades.",
-    statut: "envisage",
-    ambiance: ["#e9e1cf", "#8fa27a", "#5b6b4a"],
-  },
-  {
-    slug: "cote-azur",
-    lieu: "Côte d'Azur",
-    titre: "Le Chemin de Nietzsche",
-    format: "Semaine",
-    saison: "Été",
-    theme: "Le soleil, la volonté, la joie de penser",
-    description: "Une villa face à la Méditerranée et le sentier d'Èze, là où Nietzsche a écrit une partie de Zarathoustra.",
-    statut: "envisage",
-    ambiance: ["#f6d9a8", "#e3a46b", "#2f6f8f"],
-  },
-  {
-    slug: "normandie",
-    lieu: "Normandie",
-    titre: "Le Temps retrouvé",
-    format: "Semaine",
-    saison: "Automne",
-    theme: "Proust, la mémoire, la mélancolie",
-    description: "Une maison de bord de mer, les plages de Cabourg et la lumière de l'automne normand.",
-    statut: "envisage",
-    ambiance: ["#d9dcd6", "#9aa7a8", "#6b5a4a"],
-  },
-  {
-    slug: "paris",
-    lieu: "Paris",
-    titre: "Le Salon",
-    format: "Week-end",
-    saison: "Toute l'année",
-    theme: "Philosophie et littérature, dans l'esprit des salons",
-    description: "Un appartement d'exception, des cafés littéraires et des maisons d'écrivains.",
-    statut: "envisage",
-    ambiance: ["#efe3cc", "#b59a6e", "#4b3a30"],
-  },
-  {
-    slug: "bordeaux",
-    lieu: "Bordeaux",
-    titre: "De l'amitié",
-    format: "Week-end",
-    saison: "Toute l'année",
-    theme: "Montaigne et La Boétie : littérature et psychologie",
-    description: "Sur les pas de Montaigne, maire de Bordeaux, pour parler d'amitié et du rapport à soi.",
-    statut: "envisage",
-    ambiance: ["#eadbc8", "#a8736a", "#5e1f2c"],
-  },
-  {
-    slug: "lyon",
-    lieu: "Lyon",
-    titre: "Le Banquet",
-    format: "Week-end",
-    saison: "Toute l'année",
-    theme: "Rabelais, la table et le rire",
-    description: "Dans la ville où Rabelais publia Pantagruel, le séjour le plus festif.",
-    statut: "envisage",
-    ambiance: ["#f2dcb5", "#c98b4e", "#6a2f22"],
-  },
+export const sejoursParDefaut: SejourCarte[] = [
+  carte("chalet", "Séjour dans un Chalet", "La neige, le calme, les conversations au coin du feu", "Un chalet sous la neige, une cheminée, des lectures partagées et des soirées qui s'étirent. Le premier séjour Orion.", ["#dfe7ef", "#7d8fa6", "#4a3326"], "ouvert"),
+  carte("chateau", "Séjour au Château", "Les jardins, la bibliothèque, la beauté et l'éphémère", "Quelques jours dans un château, entre jardins, bibliothèque et longues promenades.", ["#e9e1cf", "#8fa27a", "#5b6b4a"]),
+  carte("villa", "Séjour dans une Villa", "Le soleil, la mer, la joie de penser", "Une villa face à la mer, des matins lumineux et des conversations jusqu'au coucher du soleil.", ["#f6d9a8", "#e3a46b", "#2f6f8f"]),
+  carte("bord-de-mer", "Séjour en bord de mer", "La mémoire, la mélancolie, la lumière d'automne", "Une maison face à la mer, des plages à perte de vue et la douceur de l'arrière-saison.", ["#d9dcd6", "#9aa7a8", "#6b5a4a"]),
+  carte("paris", "Séjour à Paris", "Philosophie et littérature, dans l'esprit des salons", "Un appartement d'exception, des cafés littéraires et des maisons d'écrivains.", ["#efe3cc", "#b59a6e", "#4b3a30"]),
+  carte("bordeaux", "Séjour à Bordeaux", "L'amitié, le rapport à soi, l'art de vivre", "Sur les pas de Montaigne, pour parler d'amitié et de ce qui nous rend heureux.", ["#eadbc8", "#a8736a", "#5e1f2c"]),
+  carte("lyon", "Séjour à Lyon", "La table, le rire, la gourmandise", "Dans la ville de Rabelais, le séjour le plus festif.", ["#f2dcb5", "#c98b4e", "#6a2f22"]),
 ];
 
 export const concept = [
@@ -111,14 +39,14 @@ export const concept = [
 
 export const piliers = [
   { titre: "Un petit groupe", texte: "6 à 10 personnes au plus, pour que chacun ait sa place dans la conversation." },
-  { titre: "Des participants choisis", texte: "Chaque inscription est lue avec attention, pour réunir des personnes qui se correspondent." },
+  { titre: "Des participants choisis", texte: "Chaque participant est accueilli après un échange, pour réunir des personnes qui se correspondent." },
   { titre: "Une charte de bienveillance", texte: "Écoute, respect, discrétion : chacun s'y engage avant de venir." },
 ];
 
 export const etapes = [
-  { titre: "Rejoindre la liste prioritaire", texte: "Sans engagement : dites-nous quels séjours vous tentent et quand vous êtes disponible." },
-  { titre: "48 h d'accès exclusif", texte: "Avant l'ouverture publique, les inscrits reçoivent les tarifs et réservent leur place en premier." },
-  { titre: "Le séjour est confirmé", texte: "Dès que le groupe est complet. Sinon, le remboursement est intégral." },
+  { titre: "Choisissez votre séjour", texte: "Découvrez le lieu, les chambres, les tarifs et le programme sur la page du séjour." },
+  { titre: "Un appel découverte", texte: "15 minutes, entièrement gratuit, pour répondre à toutes vos questions et vérifier ensemble que le séjour vous ressemble." },
+  { titre: "Vous réservez votre place", texte: "Le séjour est confirmé dès que le groupe est complet. Sinon, le remboursement est intégral." },
   { titre: "On se retrouve", texte: "Groupe privé, lectures pour se préparer, programme… puis quelques jours hors du temps." },
 ];
 
@@ -132,6 +60,13 @@ export const inclus = [
 
 export const nonInclus = ["Les repas (cuisine équipée, courses communes possibles)", "Le transport jusqu'au lieu"];
 
+/** Texte affiché avant la réservation de l'appel, sur la page de chaque séjour. */
+export const appelDecouverte = {
+  titre: "Un appel découverte avant de réserver",
+  texte:
+    "Avant toute réservation, je vous propose un appel de 15 minutes, 100 % gratuit et sans engagement. C'est le moment de me poser toutes vos questions (le lieu, les chambres, le déroulé, le groupe) et de vérifier ensemble que ce séjour est fait pour vous.",
+};
+
 export const questions = [
   {
     q: "Faut-il être cultivé pour venir ?",
@@ -143,7 +78,11 @@ export const questions = [
   },
   {
     q: "Qui seront les autres participants ?",
-    r: "Des femmes et des hommes curieux et bienveillants, de tous horizons. Les places sont limitées, les inscriptions sont lues une à une, et chacun s'engage à respecter la charte du séjour : écoute, respect, discrétion.",
+    r: "Des femmes et des hommes curieux et bienveillants, de tous horizons. Les places sont limitées et chacun s'engage à respecter la charte du séjour : écoute, respect, discrétion.",
+  },
+  {
+    q: "Pourquoi un appel avant de réserver ?",
+    r: "Pour que vous puissiez poser toutes vos questions de vive voix et vous assurer que le séjour vous convient, avant de vous engager. L'appel dure 15 minutes et il est entièrement gratuit.",
   },
   {
     q: "Combien de personnes par séjour ?",
@@ -151,14 +90,10 @@ export const questions = [
   },
   {
     q: "Combien ça coûte ?",
-    r: "Le prix dépend du lieu et de la formule : chambre partagée (la plus accessible) ou chambre privée. Les tarifs sont communiqués en priorité aux inscrits de la liste.",
+    r: "Le prix dépend du lieu et de la chambre : chambre partagée (la plus accessible), chambre privée ou catégorie VIP. Les tarifs apparaissent sur la page de chaque séjour dès qu'ils sont confirmés.",
   },
   {
     q: "Et les repas ?",
     r: "Ils ne sont pas compris, pour garder des prix accessibles. Les lieux ont une cuisine équipée : on cuisine souvent ensemble, et c'est l'un des meilleurs moments.",
-  },
-  {
-    q: "M'inscrire sur la liste m'engage-t-il ?",
-    r: "Non. La liste vous donne seulement les informations et l'accès aux réservations en premier. Vous décidez ensuite, librement.",
   },
 ];
