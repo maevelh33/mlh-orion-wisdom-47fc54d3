@@ -10,6 +10,7 @@ const navLinks = [
   { label: "Accueil", to: "/#accueil" },
   { label: "Livres", to: "/livres" },
   { label: "Formation", to: "/formation" },
+  { label: "Séjours", to: "/sejours" },
   { label: "Services", to: "/#services" },
   { label: "Contact", to: "/#contact" },
 ];
@@ -32,7 +33,7 @@ const Navbar = () => {
   // Hors de l'accueil, il n'y a pas d'image de fond : la barre reste opaque.
   const solid = scrolled || open || !isHome;
 
-  const isActive = (to: string) => (to === "/livres" || to === "/formation") && pathname.startsWith(to);
+  const isActive = (to: string) => (to === "/livres" || to === "/formation" || to === "/sejours") && pathname.startsWith(to);
 
   // Sur la photo sombre de l'accueil, le texte passe en clair pour rester lisible.
   const linkColor = (to: string) =>
@@ -60,13 +61,13 @@ const Navbar = () => {
         </Link>
 
         {/* Desktop */}
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden md:flex items-center gap-4 lg:gap-8">
           {navLinks.map((link) => (
             <Link
               key={link.to}
               to={link.to}
               aria-current={isActive(link.to) ? "page" : undefined}
-              className={`font-body text-sm tracking-widest uppercase transition-colors ${linkColor(link.to)}`}
+              className={`font-body text-xs lg:text-sm tracking-[0.15em] lg:tracking-widest uppercase transition-colors ${linkColor(link.to)}`}
             >
               {link.label}
             </Link>
@@ -76,12 +77,12 @@ const Navbar = () => {
               to="/compte"
               aria-label={session ? "Mon espace" : "Se connecter à mon espace"}
               aria-current={accountActive ? "page" : undefined}
-              className={`inline-flex items-center gap-2 font-body text-sm tracking-widest uppercase transition-colors ${
+              className={`inline-flex items-center gap-2 font-body text-xs lg:text-sm tracking-[0.15em] lg:tracking-widest uppercase transition-colors ${
                 accountActive ? "text-bordeaux" : linkColor("/compte")
               }`}
             >
               <User size={16} />
-              Espace
+              <span className="hidden lg:inline">Espace</span>
             </Link>
           )}
         </div>

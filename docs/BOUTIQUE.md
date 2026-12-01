@@ -143,6 +143,30 @@ Après avoir ajouté les variables : **Deploys** → **Trigger deploy** → **Cl
 Le webhook Stripe existant suffit : les paiements de la formation arrivent sur la même adresse.
 Une personne qui a payé autrement : Administration → **Formation** → **Élèves** → **Offrir l'accès**.
 
+## 10. Séjours Orion
+
+1. Supabase → **SQL Editor** → **New query** (onglet vide) → collez `supabase/migrations/20261201000000_sejours.sql` → **Run**.
+   Cela crée les sept séjours de départ, le stockage des photos et les demandes d'appel.
+   Puis, de la même façon, `supabase/migrations/20261202000000_sejours_reservations.sql` (réservations et paiements).
+2. Administration → **Séjours** → **Les séjours** : ouvrez un séjour pour remplir ses textes, son lieu, ses dates,
+   ses photos, ses chambres (avec la **catégorie VIP**) et ses activités. Tout reste **flouté** sur le site tant que
+   vous ne cliquez pas sur « Flouté » pour le passer en « Confirmé ». Le contenu flouté (prix, textes) n'est jamais
+   envoyé aux visiteurs : il ne peut pas être lu dans le code de la page.
+3. **Créneaux d'appel** : ouvrez les moments où vous pouvez appeler (une date, une plage horaire, un intervalle).
+   Sans créneau, les visiteurs indiquent leurs disponibilités.
+4. Chaque demande arrive dans **Demandes d'appel** et par e-mail (à chaque compte administrateur) ; la personne
+   reçoit une confirmation. Après l'appel, changez le statut (Appelé, Retenu, Non retenu) et notez vos impressions :
+   ni le statut ni les notes ne sont visibles par les participants. « Annulé » libère le créneau.
+5. **Inscriptions** : seul un séjour « Inscriptions ouvertes » a une page et accepte des appels. Les séjours
+   « À venir » n'affichent que leur carte (vous pouvez prévisualiser leur page depuis l'administration).
+6. **Réserver et payer** : passez une demande en « Retenu » → **Inviter à réserver**. La personne reçoit un lien
+   personnel valable 72 h : elle choisit sa chambre (seules les chambres confirmées, avec un prix et de la place,
+   sont proposées) et paie l'acompte (30 % par défaut, réglable par séjour). Le solde se paie depuis le même lien ;
+   **Demander le solde** lui envoie un rappel. Les paiements arrivent par le webhook Stripe existant.
+7. **Annulation** : « Annuler la réservation » libère la place et indique le montant à rembourser selon les CGV
+   (renseignez le premier jour du séjour). Le remboursement se fait depuis Stripe ; il s'affiche ensuite tout seul.
+   Les paliers d'annulation se changent dans `src/lib/sejours.ts` (`ANNULATION`), repris par les CGV et la FAQ.
+
 ---
 
 ## Au quotidien

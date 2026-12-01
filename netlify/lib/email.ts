@@ -36,7 +36,7 @@ const button = (href: string, label: string) =>
   `<a href="${esc(href)}" style="display:inline-block;background:${C.bordeaux};color:${C.paper};text-decoration:none;font-family:Arial,sans-serif;font-size:13px;letter-spacing:3px;text-transform:uppercase;padding:14px 28px">${esc(label)}</a>`;
 
 /** Mise en page commune : logo, contenu, pied de page. */
-export const layout = (title: string, body: string, site: string) => `<!doctype html>
+export const layout = (title: string, body: string, site: string, note = "Vous recevez cet e-mail suite à votre commande.") => `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title></head>
 <body style="margin:0;background:${C.cream};padding:32px 16px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
@@ -51,7 +51,7 @@ export const layout = (title: string, body: string, site: string) => `<!doctype 
       </td></tr>
       <tr><td style="padding:20px 40px;border-top:1px solid ${C.line};font-family:Arial,sans-serif;font-size:12px;color:${C.muted};text-align:center">
         Maëve Orion — <a href="${esc(site)}" style="color:${C.muted}">mlhorion.com</a><br>
-        Vous recevez cet e-mail suite à votre commande.
+        ${esc(note)}
       </td></tr>
     </table>
   </td></tr></table>
@@ -248,3 +248,169 @@ export const courseInvitationEmail = (enrollment: Pick<Enrollment, "email" | "cu
     ),
   };
 };
+
+// ---------------------------------------------------------------------------
+// Séjours Orion : appel découverte
+// ---------------------------------------------------------------------------
+export interface AppelResume {
+  prenom: string;
+  nom: string;
+  email: string;
+  telephone: string;
+  message: string;
+  sejourTitre: string | null;
+  /** « samedi 5 décembre à 18 h 00 (heure de Paris) », ou null si aucun créneau choisi. */
+  quand: string | null;
+  disponibilites: string;
+}
+
+const SEJOURS_NOTE = "Vous recevez cet e-mail suite à votre demande d'appel découverte pour les Séjours Orion.";
+
+export const appelConfirmationEmail = (a: AppelResume, site: string): Email => {
+  const sujet = a.sejourTitre ? `le ${esc(a.sejourTitre.charAt(0).toLowerCase() + a.sejourTitre.slice(1))}` : "les Séjours Orion";
+  const body = [
+    p(`Bonjour ${esc(a.prenom)},`),
+    p(`Merci pour votre intérêt pour ${sujet}. Votre appel découverte est bien noté.`),
+    a.quand
+      ? p(`<strong style="color:${C.ink}">Je vous appellerai ${esc(a.quand)}</strong>, au ${esc(a.telephone)}. L'appel dure environ 15 minutes et il est entièrement gratuit.`)
+      : p(`Je vous recontacte très vite au ${esc(a.telephone)} pour fixer ensemble le moment de notre appel (15 minutes, entièrement gratuit).`),
+    p("Ce sera l'occasion de répondre à toutes vos questions sur le lieu, les chambres et le déroulé du séjour, et de vérifier ensemble qu'il vous ressemble. Rien à préparer : venez simplement comme vous êtes."),
+    p("Un empêchement ? Répondez simplement à cet e-mail."),
+    `<p style="margin:24px 0 0">${button(`${site}/sejours`, "Revoir les séjours")}</p>`,
+  ].join("");
+  return { to: a.email, toName: `${a.prenom} ${a.nom}`, subject: "Votre appel découverte — Séjours Orion", html: layout("Votre appel est réservé", body, site, SEJOURS_NOTE) };
+};
+
+/** Prévient l'administratrice d'une nouvelle demande d'appel. */
+export const appelNotificationEmail = (to: string, a: AppelResume, site: string): Email => {
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:8px 0;border-bottom:1px solid ${C.line};width:38%">${label}</td><td style="padding:8px 0;border-bottom:1px solid ${C.line};color:${C.ink}">${value}</td></tr>`;
+  const body = [
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">`,
+    row("Séjour", esc(a.sejourTitre ?? "Non précisé")),
+    row("Nom", esc(`${a.prenom} ${a.nom}`)),
+    row("E-mail", `<a href="mailto:${esc(a.email)}" style="color:${C.bordeaux}">${esc(a.email)}</a>`),
+    row("Téléphone", `<a href="tel:${esc(a.telephone.replace(/[^\d+]/g, ""))}" style="color:${C.bordeaux}">${esc(a.telephone)}</a>`),
+    row("Appel", esc(a.quand ?? `À fixer — disponibilités : ${a.disponibilites || "non précisées"}`)),
+    a.message ? row("Message", esc(a.message).replace(/\n/g, "<br>")) : "",
+    `</table>`,
+    `<p style="margin:0">${button(`${site}/admin`, "Ouvrir l'administration")}</p>`,
+  ].join("");
+  return { to, subject: `Nouvel appel découverte : ${a.prenom} ${a.nom}`, html: layout("Nouvelle demande d'appel", body, site, "Notification de l'administration des Séjours Orion.") };
+};
+
+// ---------------------------------------------------------------------------
+// Séjours Orion : réservation et paiement
+// ---------------------------------------------------------------------------
+export interface ReservationResume {
+  prenom: string;
+  email: string;
+  sejourTitre: string;
+  lien: string;
+  chambre?: string | null;
+  /** Montants déjà formatés (« 450 € »). */
+  acompte?: string;
+  solde?: string;
+  total?: string;
+  rembourse?: string;
+}
+
+const RESERVATION_NOTE = "Vous recevez cet e-mail au sujet de votre réservation pour un Séjour Orion.";
+const minuscule = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+export const sejourInvitationEmail = (r: ReservationResume, site: string): Email => ({
+  to: r.email,
+  subject: `Votre place pour le ${minuscule(r.sejourTitre)}`,
+  html: layout(
+    "Votre place vous attend",
+    [
+      p(`Bonjour ${esc(r.prenom)},`),
+      p(`Merci pour notre échange. J'ai le plaisir de vous proposer une place pour le <strong style="color:${C.ink}">${esc(minuscule(r.sejourTitre))}</strong>.`),
+      p("Sur votre page personnelle, vous choisissez votre chambre parmi celles encore disponibles, puis vous réglez l'acompte qui bloque votre place. Le solde se règle plus tard, depuis la même page."),
+      p(`<strong style="color:${C.ink}">Ce lien est réservé à vous et valable 72 heures.</strong> Passé ce délai, la place est proposée à une autre personne.`),
+      `<p style="margin:24px 0">${button(r.lien, "Choisir ma chambre")}</p>`,
+      p("Une question ? Répondez simplement à cet e-mail."),
+    ].join(""),
+    site,
+    RESERVATION_NOTE,
+  ),
+});
+
+export const sejourAcompteEmail = (r: ReservationResume, site: string): Email => ({
+  to: r.email,
+  subject: `Votre place est réservée — ${r.sejourTitre}`,
+  html: layout(
+    "Votre place est réservée",
+    [
+      p(`Bonjour ${esc(r.prenom)},`),
+      p(`J'ai bien reçu votre acompte de <strong style="color:${C.ink}">${esc(r.acompte ?? "")}</strong> : votre place pour le ${esc(minuscule(r.sejourTitre))} est réservée${r.chambre ? `, en <strong style="color:${C.ink}">${esc(r.chambre)}</strong>` : ""}.`),
+      p(`Il restera un solde de <strong style="color:${C.ink}">${esc(r.solde ?? "")}</strong>, à régler depuis votre page de réservation. Je vous enverrai un rappel le moment venu.`),
+      `<p style="margin:24px 0">${button(r.lien, "Ma réservation")}</p>`,
+      p("Je me réjouis de vous accueillir."),
+    ].join(""),
+    site,
+    RESERVATION_NOTE,
+  ),
+});
+
+export const sejourSoldeDemandeEmail = (r: ReservationResume, site: string): Email => ({
+  to: r.email,
+  subject: `Le solde de votre séjour — ${r.sejourTitre}`,
+  html: layout(
+    "Le solde de votre séjour",
+    [
+      p(`Bonjour ${esc(r.prenom)},`),
+      p(`Le ${esc(minuscule(r.sejourTitre))} approche ! Il reste à régler le solde de <strong style="color:${C.ink}">${esc(r.solde ?? "")}</strong> pour finaliser votre réservation.`),
+      `<p style="margin:24px 0">${button(r.lien, "Régler le solde")}</p>`,
+      p("Une question ? Répondez simplement à cet e-mail."),
+    ].join(""),
+    site,
+    RESERVATION_NOTE,
+  ),
+});
+
+export const sejourPayeEmail = (r: ReservationResume, site: string): Email => ({
+  to: r.email,
+  subject: `Tout est réglé — ${r.sejourTitre}`,
+  html: layout(
+    "Tout est réglé",
+    [
+      p(`Bonjour ${esc(r.prenom)},`),
+      p(`J'ai bien reçu le solde de votre séjour. Votre réservation${r.chambre ? ` en ${esc(r.chambre)}` : ""} est entièrement réglée (${esc(r.total ?? "")} au total).`),
+      p("Vous recevrez avant le départ toutes les informations pratiques et l'accès au groupe privé."),
+      `<p style="margin:24px 0">${button(r.lien, "Ma réservation")}</p>`,
+    ].join(""),
+    site,
+    RESERVATION_NOTE,
+  ),
+});
+
+export const sejourRemboursementEmail = (r: ReservationResume, site: string): Email => ({
+  to: r.email,
+  subject: `Remboursement — ${r.sejourTitre}`,
+  html: layout(
+    "Remboursement effectué",
+    [
+      p(`Bonjour ${esc(r.prenom)},`),
+      p(`Un remboursement de <strong style="color:${C.ink}">${esc(r.rembourse ?? "")}</strong> vient d'être effectué pour votre réservation au ${esc(minuscule(r.sejourTitre))}. Il apparaîtra sur votre compte sous quelques jours.`),
+    ].join(""),
+    site,
+    RESERVATION_NOTE,
+  ),
+});
+
+/** Prévient l'administratrice d'un paiement de séjour. */
+export const sejourPaiementAdminEmail = (to: string, r: ReservationResume & { nom: string; part: "acompte" | "solde"; montant: string; alerte?: string }, site: string): Email => ({
+  to,
+  subject: `${r.part === "acompte" ? "Acompte" : "Solde"} reçu : ${r.prenom} ${r.nom} — ${r.sejourTitre}`,
+  html: layout(
+    r.part === "acompte" ? "Nouvelle réservation" : "Solde reçu",
+    [
+      p(`<strong style="color:${C.ink}">${esc(r.prenom)} ${esc(r.nom)}</strong> (${esc(r.email)}) a réglé ${r.part === "acompte" ? "l'acompte" : "le solde"} de <strong style="color:${C.ink}">${esc(r.montant)}</strong> pour le ${esc(minuscule(r.sejourTitre))}${r.chambre ? `, ${esc(r.chambre)}` : ""}.`),
+      r.alerte ? p(`<strong style="color:${C.bordeaux}">${esc(r.alerte)}</strong>`) : "",
+      `<p style="margin:24px 0 0">${button(`${site}/admin`, "Ouvrir l'administration")}</p>`,
+    ].join(""),
+    site,
+    "Notification de l'administration des Séjours Orion.",
+  ),
+});

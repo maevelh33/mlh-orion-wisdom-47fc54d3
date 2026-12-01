@@ -37,6 +37,13 @@
   to = "/index.html"
   status = 200
 
+# Pages de chaque séjour (/sejours/chalet, /sejours/chalet/appel) : contenu chargé
+# depuis la base. /sejours lui-même reste la page générée par scripts/seo-pages.mjs.
+[[redirects]]
+  from = "/sejours/*"
+  to = "/index.html"
+  status = 200
+
 # Les adresses inconnues reçoivent dist/404.html (automatique sur Netlify),
 # qui renvoie vers l'application et sa page « Page introuvable ».
 

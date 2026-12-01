@@ -6,6 +6,7 @@ import FormationSection from "@/components/FormationSection";
 import ServicesSection from "@/components/ServicesSection";
 import ContactSection from "@/components/ContactSection";
 import HybrisBanner from "@/components/HybrisBanner";
+import SejoursBanner from "@/components/SejoursBanner";
 import BooksSection from "@/components/BooksSection";
 import MetisBanner from "@/components/MetisBanner";
 import Footer from "@/components/Footer";
@@ -15,6 +16,7 @@ const Index = () => {
     <div className="min-h-screen">
       <Navbar />
       <HeroSection />
+      <SejoursBanner />
       <HybrisBanner />
       <BooksSection />
       <MetisBanner />
