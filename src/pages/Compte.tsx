@@ -12,6 +12,7 @@ import { PageShell } from "@/shop/ui";
 import PasswordForm from "@/shop/PasswordForm";
 import Library from "@/shop/Library";
 import CourseCard from "@/shop/CourseCard";
+import SejoursCard from "@/shop/SejoursCard";
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (
   <h2 className="font-body text-xs tracking-[0.3em] uppercase text-bordeaux mb-6">{children}</h2>
@@ -124,6 +125,8 @@ const Compte = () => {
       <Library orders={orders.data ?? []} products={products} loading={orders.isLoading} />
 
       <CourseCard userId={userId} />
+
+      <SejoursCard userId={userId} />
 
       <FadeIn className="mb-16">
         <SectionTitle>Mes commandes</SectionTitle>

@@ -1,0 +1,122 @@
+// @vitest-environment node
+import type Stripe from "stripe";
+import { describe, expect, it } from "vitest";
+import type { ReservationRow } from "../../src/lib/sejours";
+import type { Email } from "./email";
+import { buildSejourCheckoutParams, etatDe, handleSejourRefund, handleSejourSession, type SejourDeps } from "./reservations";
+
+const base: ReservationRow = {
+  id: "res-1",
+  sejour_id: "chalet",
+  demande_id: "d1",
+  user_id: null,
+  email: "ana@example.com",
+  prenom: "Ana",
+  nom: "Lima",
+  token: "t".repeat(32),
+  expire_le: "2026-12-10T00:00:00Z",
+  statut: "invitee",
+  chambre_id: null,
+  chambre_nom: null,
+  prix_cents: null,
+  acompte_cents: null,
+  montant_paye_cents: 0,
+  acompte_rembourse_cents: 0,
+  solde_rembourse_cents: 0,
+  acompte_session_id: null,
+  acompte_payment_intent_id: null,
+  solde_session_id: null,
+  solde_payment_intent_id: null,
+  acompte_paye_le: null,
+  solde_paye_le: null,
+  solde_demande_le: null,
+  created_at: "2026-12-01T00:00:00Z",
+};
+
+const deps = (row: ReservationRow) => {
+  const sent: Email[] = [];
+  const state = { row: { ...row } };
+  const d: SejourDeps = {
+    repo: {
+      getReservation: async () => state.row,
+      findByPaymentIntent: async (pi) => (pi === state.row.acompte_payment_intent_id || pi === state.row.solde_payment_intent_id ? state.row : null),
+      update: async (_id, patch) => (state.row = { ...state.row, ...patch }),
+      getSejourTitre: async () => "Séjour dans un Chalet",
+      adminEmails: async () => ["maeve@mlhorion.com"],
+    },
+    mailer: async (m) => void sent.push(m),
+    site: "https://mlhorion.com",
+    log: () => {},
+  };
+  return { d, sent, state };
+};
+
+const sessionEvent = (id: string, part: "acompte" | "solde", amount: number, extra: Record<string, string> = {}) =>
+  ({
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id,
+        payment_status: "paid",
+        amount_total: amount,
+        payment_intent: `pi_${id}`,
+        metadata: { kind: "sejour", reservation_id: "res-1", part, chambre_id: "suite", chambre_nom: "Suite", prix_cents: "159000", acompte_cents: "47700", ...extra },
+      },
+    },
+  }) as unknown as Stripe.Event;
+
+describe("réservation de séjour", () => {
+  it("l'invitation expire après sa date limite", () => {
+    expect(etatDe(base, new Date("2026-12-09T00:00:00Z"))).toBe("choisir");
+    expect(etatDe(base, new Date("2026-12-11T00:00:00Z"))).toBe("expiree");
+    expect(etatDe({ ...base, statut: "acompte" }, new Date("2027-01-01"))).toBe("acompte");
+  });
+
+  it("paramètres Stripe : montant serveur, retour sur la page personnelle, métadonnées", () => {
+    const p = buildSejourCheckoutParams({
+      reservation: base,
+      sejourTitre: "Séjour dans un Chalet",
+      part: "acompte",
+      chambre: { id: "suite", nom: "Suite" },
+      montant: 47700,
+      prix: 159000,
+      acompte: 47700,
+      site: "https://mlhorion.com",
+    });
+    expect(p.line_items![0].price_data!.unit_amount).toBe(47700);
+    expect(p.line_items![0].price_data!.product_data!.name).toBe("Acompte — Séjour dans un Chalet");
+    expect(p.customer_email).toBe("ana@example.com");
+    expect(p.success_url).toBe(`https://mlhorion.com/sejours/reserver/${base.token}?paiement=ok`);
+    expect(p.metadata).toMatchObject({ kind: "sejour", reservation_id: "res-1", part: "acompte", prix_cents: "159000" });
+  });
+
+  it("acompte puis solde : statuts, montants et e-mails, sans doublon", async () => {
+    const { d, sent, state } = deps(base);
+    expect(await handleSejourSession(sessionEvent("cs_1", "acompte", 47700), d)).toBe("réservation res-1 : acompte");
+    expect(state.row).toMatchObject({ statut: "acompte", chambre_nom: "Suite", prix_cents: 159000, montant_paye_cents: 47700, acompte_payment_intent_id: "pi_cs_1" });
+    expect(sent.map((m) => m.subject)).toEqual(["Votre place est réservée — Séjour dans un Chalet", "Acompte reçu : Ana Lima — Séjour dans un Chalet"]);
+    expect(sent[0].html).toContain("Il restera un solde de");
+    expect(sent[0].html.replace(/\s/g, " ")).toContain("1 113 €");
+
+    // Stripe renvoie le même événement : rien ne change, aucun e-mail.
+    expect(await handleSejourSession(sessionEvent("cs_1", "acompte", 47700), d)).toBe("déjà enregistré");
+    expect(sent).toHaveLength(2);
+
+    expect(await handleSejourSession(sessionEvent("cs_2", "solde", 111300), d)).toBe("réservation res-1 : payee");
+    expect(state.row).toMatchObject({ statut: "payee", montant_paye_cents: 159000 });
+    expect(sent[2].subject).toBe("Tout est réglé — Séjour dans un Chalet");
+  });
+
+  it("ignore un paiement non abouti, enregistre un remboursement partiel", async () => {
+    const { d, state } = deps({ ...base, statut: "acompte", acompte_payment_intent_id: "pi_a", montant_paye_cents: 47700, prix_cents: 159000, acompte_cents: 47700 });
+    const pending = sessionEvent("cs_3", "solde", 111300);
+    (pending.data.object as { payment_status: string }).payment_status = "unpaid";
+    expect(await handleSejourSession(pending, d)).toMatch(/non abouti/);
+
+    const charge = { payment_intent: "pi_a", amount_refunded: 23850, amount: 47700 } as unknown as Stripe.Charge;
+    expect(await handleSejourRefund(charge, d)).toBe("réservation res-1 : remboursement enregistré");
+    expect(state.row.acompte_rembourse_cents).toBe(23850);
+    expect(await handleSejourRefund(charge, d)).toBe("déjà enregistré");
+    expect(await handleSejourRefund({ payment_intent: "pi_autre" } as unknown as Stripe.Charge, d)).toBeNull();
+  });
+});

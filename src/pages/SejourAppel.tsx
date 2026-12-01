@@ -35,7 +35,8 @@ const SejourAppel = () => {
   const { id } = useParams();
   const queryClient = useQueryClient();
   const sejourQuery = useSejour(id);
-  const titre = sejourQuery.data?.titre ?? sejoursParDefaut.find((s) => s.id === id)?.titre ?? null;
+  const sejour = supabase ? sejourQuery.data : sejoursParDefaut.find((s) => s.id === id);
+  const titre = sejour?.titre ?? null;
   const creneaux = useCreneauxLibres();
   const jours = useMemo(() => creneauxParJour(creneaux.data ?? []), [creneaux.data]);
 
@@ -82,6 +83,24 @@ const SejourAppel = () => {
       setEnvoi(false);
     }
   };
+
+  if (supabase && sejourQuery.isLoading) return <div className="min-h-screen bg-background" />;
+
+  // Appel possible seulement quand les inscriptions du séjour sont ouvertes.
+  if (!confirme && sejour?.statut !== "ouvert")
+    return (
+      <PageShell>
+        <div className="max-w-xl mx-auto text-center py-10">
+          <h1 className="font-display text-3xl md:text-4xl font-light text-foreground mb-4">Les inscriptions ne sont pas ouvertes</h1>
+          <p className="font-body text-base text-muted-foreground mb-10">
+            {sejour?.statut === "complet"
+              ? "Ce séjour est complet. Les prochaines dates seront annoncées sur la liste prioritaire."
+              : "Les réservations d'appel ouvriront avec les inscriptions de ce séjour."}
+          </p>
+          <BoutonDore to="/sejours">Voir les séjours</BoutonDore>
+        </div>
+      </PageShell>
+    );
 
   if (confirme)
     return (

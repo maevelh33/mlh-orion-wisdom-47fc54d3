@@ -18,8 +18,9 @@ import {
   texteDore,
 } from "@/components/SejoursDecor";
 import { appelDecouverte, sejoursParDefaut } from "@/data/sejours";
-import { lignes, paragraphes, photoUrl, prixSejour, type ChambrePublique, type PhotoPublique, type SejourDetail as Detail } from "@/lib/sejours";
+import { lignes, paragraphes, prixSejour, type ChambrePublique, type PhotoPublique, type SejourDetail as Detail } from "@/lib/sejours";
 import { supabase } from "@/lib/supabase";
+import { photoUrl } from "@/lib/sejoursPhotos";
 import { useSejour } from "@/shop/useSejours";
 import { Inclus } from "./Sejours";
 import NotFound from "./NotFound";
@@ -58,7 +59,7 @@ const Hero = ({ sejour }: { sejour: Detail }) => (
       </ul>
       {sejour.statut === "ouvert" && (
         <p className="mt-8 inline-flex items-center gap-2 px-3 py-1.5 border border-[#c9a44c]/60 font-body text-[10px] tracking-[0.3em] uppercase text-[#e0c27a]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#e0c27a] animate-pulse" /> Ouvert · Places limitées
+          <span className="w-1.5 h-1.5 rounded-full bg-[#e0c27a] animate-pulse" /> Inscriptions ouvertes · Places limitées
         </p>
       )}
       {sejour.statut === "complet" && (
@@ -332,7 +333,9 @@ const AppelCta = ({ sejour }: { sejour: Detail }) => (
         <span aria-hidden="true">·</span>
         <span>Sans engagement</span>
       </p>
-      {sejour.statut === "complet" ? (
+      {sejour.statut === "envisage" ? (
+        <p className="font-display italic text-xl text-[#f5ead6]">Les inscriptions ne sont pas encore ouvertes.</p>
+      ) : sejour.statut === "complet" ? (
         <p className="font-display italic text-xl text-[#f5ead6]">Ce séjour est complet. Les prochaines dates seront annoncées sur la liste prioritaire.</p>
       ) : (
         <BoutonDore to={`/sejours/${sejour.id}/appel`}>
@@ -355,12 +358,18 @@ const SejourDetail = () => {
   }, [sejour]);
 
   if (supabase && query.isLoading) return <div className="min-h-screen bg-background" />;
-  if (!sejour) return <NotFound />;
+  // Inscriptions fermées : la page n'existe pas pour les visiteurs (la base ne la renvoie qu'à l'administratrice).
+  if (!sejour || (!supabase && sejour.statut === "envisage")) return <NotFound />;
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <main className="flex-1">
+        {sejour.statut === "envisage" && (
+          <p className="fixed bottom-4 inset-x-4 z-40 mx-auto max-w-xl px-4 py-3 bg-foreground text-background font-body text-xs text-center rounded-sm shadow-xl">
+            Aperçu administratrice : inscriptions fermées. Les visiteurs ne voient ni cette page ni le bouton d'appel.
+          </p>
+        )}
         <Hero sejour={sejour} />
         <Galerie sejour={sejour} ouvrir={setPhoto} />
         <Presentation sejour={sejour} />

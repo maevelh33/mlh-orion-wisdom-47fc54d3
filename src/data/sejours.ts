@@ -2,7 +2,7 @@
 // Les séjours eux-mêmes (titres, photos, chambres, prix, activités) se modifient
 // dans l'administration, onglet « Séjours ». La liste ci-dessous ne sert que
 // tant que la base de données n'est pas joignable.
-import type { SejourCarte } from "@/lib/sejours";
+import { ANNULATION, type SejourCarte } from "@/lib/sejours";
 
 /** Formulaire Google « liste prioritaire » (bouton du haut et de la fin de page). */
 export const LISTE_PRIORITAIRE_URL =
@@ -46,7 +46,7 @@ export const piliers = [
 export const etapes = [
   { titre: "Choisissez votre séjour", texte: "Découvrez le lieu, les chambres, les tarifs et le programme sur la page du séjour." },
   { titre: "Un appel découverte", texte: "15 minutes, entièrement gratuit, pour répondre à toutes vos questions et vérifier ensemble que le séjour vous ressemble." },
-  { titre: "Vous réservez votre place", texte: "Le séjour est confirmé dès que le groupe est complet. Sinon, le remboursement est intégral." },
+  { titre: "Vous réservez votre place", texte: "Vous recevez un lien personnel pour choisir votre chambre et régler un acompte. Si le séjour n'a pas lieu, tout est remboursé." },
   { titre: "On se retrouve", texte: "Groupe privé, lectures pour se préparer, programme… puis quelques jours hors du temps." },
 ];
 
@@ -91,6 +91,10 @@ export const questions = [
   {
     q: "Combien ça coûte ?",
     r: "Le prix dépend du lieu et de la chambre : chambre partagée (la plus accessible), chambre privée ou catégorie VIP. Les tarifs apparaissent sur la page de chaque séjour dès qu'ils sont confirmés.",
+  },
+  {
+    q: "Et si je dois annuler ?",
+    r: `Jusqu'à ${ANNULATION.joursLongs} jours avant le séjour, tout vous est remboursé sauf la moitié de l'acompte ; entre ${ANNULATION.joursLongs} et ${ANNULATION.joursCourts} jours, l'acompte est conservé ; à moins de ${ANNULATION.joursCourts} jours, rien n'est remboursé. Et à tout moment, vous pouvez céder votre place à une personne de votre choix. Si c'est moi qui annule, tout vous est remboursé.`,
   },
   {
     q: "Et les repas ?",

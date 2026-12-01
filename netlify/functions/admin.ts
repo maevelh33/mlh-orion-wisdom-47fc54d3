@@ -8,6 +8,8 @@
 //   course-grant { courseId, email, name? }       → offre l'accès à la formation
 //   course-invite-list / course-invite            → invite les élèves importés ou offerts
 //   course-invite-preview { courseId }            → s'envoie l'invitation à soi-même
+//   sejour-inviter { demandeId }                  → lien personnel (72 h) pour réserver et payer un séjour
+//   sejour-solde { reservationId }                → e-mail « solde à régler »
 import type { Config } from "@netlify/functions";
 import {
   importCoursePaymentLink,
@@ -22,6 +24,7 @@ import { getStripe, getSupabaseAdmin } from "../lib/clients";
 import { brevoMailer, courseInvitationEmail, layout, welcomeEmail } from "../lib/email";
 import { siteUrl } from "../lib/env";
 import { fail, getUser, isAdmin, json } from "../lib/http";
+import { demanderSolde, inviterAReserver, ReservationRefusee } from "../lib/reservations";
 
 export default async (req: Request) => {
   if (req.method !== "POST") return fail("Méthode non autorisée", 405);
@@ -107,10 +110,15 @@ export default async (req: Request) => {
       }
       case "course-invite":
         return json(await sendCourseInvites(db, brevoMailer, siteUrl()));
+      case "sejour-inviter":
+        return json(await inviterAReserver(db, brevoMailer, body.demandeId, siteUrl()));
+      case "sejour-solde":
+        return json(await demanderSolde(db, brevoMailer, body.reservationId, siteUrl()));
       default:
         return fail("Action inconnue");
     }
   } catch (error) {
+    if (error instanceof ReservationRefusee) return fail(error.message, error.status);
     console.error(`admin ${body.action}`, error);
     return fail(error instanceof Error ? error.message : "Erreur inconnue", 500);
   }

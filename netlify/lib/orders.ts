@@ -1,3 +1,4 @@
+import { handleSejourRefund, handleSejourSession, isSejourSession, type SejourDeps } from "./reservations";
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { handleCourseRefund, handleCourseSession, isCourseSession, type CourseDeps } from "./enrollments";
@@ -53,6 +54,8 @@ export interface WebhookDeps {
   log?: (message: string, extra?: unknown) => void;
   /** Formation : sans elle, ses paiements sont ignorés. */
   course?: CourseDeps;
+  /** Séjours Orion : sans eux, leurs paiements sont ignorés. */
+  sejour?: SejourDeps;
 }
 
 const SESSION_EVENTS = new Set([
@@ -72,6 +75,7 @@ export const handleStripeEvent = async (event: Stripe.Event, deps: WebhookDeps):
   if (SESSION_EVENTS.has(event.type)) {
     const session = event.data.object as Stripe.Checkout.Session;
     if (isCourseSession(session)) return deps.course ? handleCourseSession(event, deps.course, shared) : "ignoré : formation non configurée";
+    if (isSejourSession(session)) return deps.sejour ? handleSejourSession(event, deps.sejour) : "ignoré : séjours non configurés";
     if (!session.metadata?.product_id) return "ignoré : session sans produit (ancien lien de paiement ?)";
 
     const previous = await repo.findOrderBySession(session.id);
@@ -115,7 +119,11 @@ export const handleStripeEvent = async (event: Stripe.Event, deps: WebhookDeps):
     const paymentIntentId = idOf(charge.payment_intent);
     if (!paymentIntentId) return "ignoré : remboursement sans paiement associé";
     const order = await repo.findOrderByPaymentIntent(paymentIntentId);
-    if (!order) return deps.course ? handleCourseRefund(charge, deps.course, shared) : "ignoré : remboursement d'un paiement hors boutique";
+    if (!order) {
+      const sejour = deps.sejour ? await handleSejourRefund(charge, deps.sejour) : null;
+      if (sejour) return sejour;
+      return deps.course ? handleCourseRefund(charge, deps.course, shared) : "ignoré : remboursement d'un paiement hors boutique";
+    }
 
     const status: OrderStatus = charge.amount_refunded >= charge.amount ? "refunded" : "partially_refunded";
     if (order.status === status && order.amount_refunded_cents === charge.amount_refunded) return "déjà enregistré";

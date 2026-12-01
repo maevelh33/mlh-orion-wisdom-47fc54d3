@@ -32,6 +32,7 @@ describe("validerDemande", () => {
     expect(err({ consentement: false })).toMatch(/accepter/);
     expect(err({ creneauId: null })).toMatch(/créneau/);
     expect(err({ site: "http://spam" })).toBe("Demande refusée.");
+    expect(err({ sejourId: undefined })).toBe("Séjour introuvable.");
     expect(err({ creneauId: null, disponibilites: "En semaine après 18 h" })).toBeUndefined();
   });
 });
@@ -41,7 +42,7 @@ it("formatAppel affiche l'heure de Paris", () => {
 });
 
 /** Imitation minimale de Supabase pour les tables utilisées. */
-const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: { code: string; message: string } }) => {
+const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: { code: string; message: string }; statut?: string }) => {
   const inserted: Record<string, unknown>[] = [];
   const db = {
     rpc: async () => ({ data: opts.libres, error: null }),
@@ -49,7 +50,7 @@ const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: {
       const q = {
         select: () => q,
         eq: () => q,
-        maybeSingle: async () => ({ data: table === "sejours" ? { titre: "Séjour dans un Chalet" } : null }),
+        maybeSingle: async () => ({ data: table === "sejours" ? { titre: "Séjour dans un Chalet", statut: opts.statut ?? "ouvert", publie: true } : null }),
         insert: async (row: Record<string, unknown>) => {
           if (opts.insertError) return { error: opts.insertError };
           inserted.push(row);
@@ -83,6 +84,12 @@ describe("enregistrerDemande", () => {
     await expect(enregistrerDemande(pris.db, async () => {}, demande, "")).rejects.toBeInstanceOf(DemandeRefusee);
     const course = fakeDb({ libres: [{ id: CRENEAU, debut: "2026-12-05T17:00:00Z" }], insertError: { code: "23505", message: "duplicate" } });
     await expect(enregistrerDemande(course.db, async () => {}, demande, "")).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("refuse un séjour dont les inscriptions ne sont pas ouvertes", async () => {
+    const { db, inserted } = fakeDb({ libres: [{ id: CRENEAU, debut: "2026-12-05T17:00:00Z" }], statut: "envisage" });
+    await expect(enregistrerDemande(db, async () => {}, demande, "")).rejects.toMatchObject({ status: 403 });
+    expect(inserted).toHaveLength(0);
   });
 
   it("un e-mail qui échoue ne fait pas échouer la demande", async () => {

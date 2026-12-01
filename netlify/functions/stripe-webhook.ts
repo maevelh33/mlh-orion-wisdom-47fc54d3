@@ -15,6 +15,7 @@ import {
 import { supabaseCourseRepo } from "../lib/enrollments";
 import { requireEnv, siteUrl } from "../lib/env";
 import { handleStripeEvent, supabaseRepo } from "../lib/orders";
+import { supabaseSejourRepo } from "../lib/reservations";
 
 const templates = { confirmation: orderConfirmationEmail, failed: paymentFailedEmail, refund: refundEmail };
 const courseTemplates = { confirmation: courseWelcomeEmail, failed: coursePaymentFailedEmail, refund: courseRefundEmail };
@@ -45,6 +46,7 @@ export default async (req: Request) => {
         sendEmail: (kind, enrollment, course) => brevoMailer(courseTemplates[kind](enrollment, course, siteUrl())),
       },
       sendEmail: (kind, order, product) => brevoMailer(templates[kind](order, product, siteUrl())),
+      sejour: { repo: supabaseSejourRepo(db), mailer: brevoMailer, site: siteUrl(), log: (message, extra) => console.error(message, extra) },
       getReceiptUrl: async (paymentIntentId) => {
         const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] });
         const charge = pi.latest_charge as Stripe.Charge | null;

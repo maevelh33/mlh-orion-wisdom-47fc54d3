@@ -2,6 +2,7 @@
 // Les passages entre crochets [À COMPLÉTER : …] sont à remplir avant l'ouverture de la boutique.
 import { useLocation } from "react-router-dom";
 import { Eyebrow, PageShell, Title } from "@/shop/ui";
+import { ANNULATION } from "@/lib/sejours";
 
 const ToFill = ({ children }: { children: React.ReactNode }) => (
   <mark className="bg-bordeaux/10 text-bordeaux px-1 rounded-sm">[À COMPLÉTER : {children}]</mark>
@@ -49,8 +50,8 @@ const Mentions = () => (
 const Cgv = () => (
   <>
     <P>
-      Les présentes conditions s'appliquent aux ventes de livres (papier et numériques) et de la formation « Écrire un livre de A à Z »
-      réalisées sur mlhorion.com par Maëve Orion (voir les mentions légales), à des acheteurs consommateurs.
+      Les présentes conditions s'appliquent aux ventes de livres (papier et numériques), de la formation « Écrire un livre de A à Z » et
+      des Séjours Orion réalisées sur mlhorion.com par Maëve Orion (voir les mentions légales), à des acheteurs consommateurs.
     </P>
     <H>1. Produits et précommandes</H>
     <P>
@@ -89,27 +90,40 @@ const Cgv = () => (
       l'adresse e-mail utilisée lors de l'achat. Elle comprend des leçons vidéo, des résumés et des documents à télécharger. Elle est réservée à
       un usage strictement personnel : les vidéos et documents ne peuvent être ni partagés, ni diffusés, ni revendus.
     </P>
-    <H>6. Droit de rétractation</H>
+    <H>6. Séjours Orion</H>
+    <Ul
+      items={[
+        "Réservation : une place ne peut être réservée qu'après un appel découverte gratuit, sur invitation. Le lien de réservation envoyé est personnel et valable 72 heures ; passé ce délai, la place peut être proposée à une autre personne.",
+        "Prix : le prix de chaque chambre, par personne et pour l'ensemble du séjour, est indiqué avant le paiement. Les repas et le transport ne sont pas compris.",
+        "Paiement : un acompte (dont le pourcentage est indiqué avant le paiement) réserve la place ; le solde est réglé avant le début du séjour, depuis la page de réservation.",
+        "Confirmation du séjour : si le séjour est annulé par l'organisatrice (notamment faute d'un nombre suffisant de participants), toutes les sommes versées sont intégralement remboursées.",
+        `Annulation par le participant : jusqu'à ${ANNULATION.joursLongs} jours avant le début du séjour, les sommes versées sont remboursées, à l'exception de la moitié de l'acompte ; entre ${ANNULATION.joursLongs} et ${ANNULATION.joursCourts} jours avant, l'acompte est conservé et le solde éventuellement versé est remboursé ; à moins de ${ANNULATION.joursCourts} jours, aucune somme n'est remboursée.`,
+        "Cession : le participant peut à tout moment céder sa place à une autre personne, sans frais, après un appel découverte avec celle-ci.",
+        "Chaque participant s'engage à respecter la charte du séjour (écoute, respect, discrétion). Un manquement grave peut entraîner l'exclusion du séjour, sans remboursement.",
+      ]}
+    />
+    <H>7. Droit de rétractation</H>
     <Ul
       items={[
         "Livre papier : vous disposez de 14 jours à compter de la réception du livre pour vous rétracter, sans avoir à vous justifier. Le livre doit être retourné en bon état ; les frais de retour sont à votre charge. Le remboursement intervient dans les 14 jours suivant la réception du retour.",
         "Ebook (contenu numérique) : vous pouvez annuler votre précommande à tout moment avant la sortie. En commandant, vous demandez expressément à accéder à l'ebook dès sa sortie et reconnaissez perdre votre droit de rétractation à partir du moment où il est mis à votre disposition (article L221-28 du Code de la consommation).",
         "Formation (contenu numérique) : en payant, vous demandez expressément l'accès immédiat à la formation et reconnaissez perdre votre droit de rétractation dès cet accès (article L221-28 du Code de la consommation).",
+        "Séjours Orion : s'agissant de prestations d'hébergement et de loisirs fournies à une date déterminée, ils ne bénéficient pas du droit de rétractation (article L221-28, 12° du Code de la consommation). Les conditions d'annulation de l'article 6 s'appliquent.",
         `Pour exercer ce droit, écrivez à ${CONTACT} en indiquant votre commande.`,
       ]}
     />
-    <H>7. Remboursements</H>
+    <H>8. Remboursements</H>
     <P>
-      Les remboursements sont effectués sur le moyen de paiement utilisé, via Stripe. Un ebook ou une formation remboursés ne sont plus
+      Les remboursements sont effectués sur le moyen de paiement utilisé, via Stripe (pour les Séjours Orion, selon l'article 6). Un ebook ou une formation remboursés ne sont plus
       accessibles dans l'espace client.
     </P>
-    <H>8. Réclamations et médiation</H>
+    <H>9. Réclamations et médiation</H>
     <P>
       Pour toute question ou réclamation : {CONTACT}. En cas de litige non résolu, vous pouvez recourir gratuitement au médiateur de la
       consommation : <ToFill>nom et site du médiateur auquel vous adhérez (obligatoire pour vendre à des particuliers)</ToFill>. Vous pouvez
       aussi utiliser la plateforme européenne de règlement des litiges en ligne.
     </P>
-    <H>9. Droit applicable</H>
+    <H>10. Droit applicable</H>
     <P>Les présentes conditions sont soumises au droit français.</P>
   </>
 );
@@ -125,7 +139,7 @@ const Confidentialite = () => (
         "Prénom pour la dédicace, si vous en indiquez un.",
         "Historique de commandes : pour afficher vos achats et leur statut.",
         "Formation : les leçons terminées et vos notes personnelles, pour suivre votre avancement. Vos notes ne sont visibles que par vous.",
-        "Séjours Orion : vos prénom, nom, e-mail, téléphone et message, lorsque vous réservez un appel découverte, pour vous appeler et organiser votre séjour.",
+        "Séjours Orion : vos prénom, nom, e-mail, téléphone et message, lorsque vous réservez un appel découverte, pour vous appeler et organiser votre séjour ; puis votre réservation (chambre, paiements) si vous réservez une place.",
       ]}
     />
     <P>Vos données bancaires sont saisies directement chez Stripe et ne transitent jamais par ce site.</P>

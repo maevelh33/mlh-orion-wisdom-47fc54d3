@@ -1,5 +1,5 @@
-// Séjours Orion : types partagés entre le site, l'administration et le serveur.
-import { supabase } from "./supabase";
+// Séjours Orion : types et calculs partagés entre le site, l'administration et le serveur.
+// Sans dépendance au navigateur (le serveur l'importe aussi) : les photos sont dans sejoursPhotos.ts.
 
 export type StatutSejour = "ouvert" | "envisage" | "complet";
 
@@ -71,6 +71,8 @@ export interface SejourRow {
   dates_confirmees: boolean;
   ambiance: string[];
   publie: boolean;
+  acompte_pourcent: number;
+  date_debut: string | null;
 }
 export interface PhotoRow {
   id: string;
@@ -138,9 +140,6 @@ export const STATUTS_APPEL: { id: StatutAppel; label: string }[] = [
 
 export const SEJOURS_BUCKET = "sejours";
 
-/** Adresse publique d'une photo du stockage « sejours ». */
-export const photoUrl = (path: string | null | undefined) =>
-  path && supabase ? supabase.storage.from(SEJOURS_BUCKET).getPublicUrl(path).data.publicUrl : null;
 
 const PARIS = "Europe/Paris";
 
@@ -197,3 +196,79 @@ export const slugify = (s: string) =>
 /** « 690 € », « 1 250,50 € » : sans centimes quand le prix est rond. */
 export const prixSejour = (cents: number) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+
+// ---------------------------------------------------------------------------
+// Réservation et paiement
+// ---------------------------------------------------------------------------
+export type StatutReservation = "invitee" | "acompte" | "payee" | "annulee";
+
+export interface ReservationRow {
+  id: string;
+  sejour_id: string;
+  demande_id: string | null;
+  user_id: string | null;
+  email: string;
+  prenom: string;
+  nom: string;
+  token: string;
+  expire_le: string;
+  statut: StatutReservation;
+  chambre_id: string | null;
+  chambre_nom: string | null;
+  prix_cents: number | null;
+  acompte_cents: number | null;
+  montant_paye_cents: number;
+  acompte_rembourse_cents: number;
+  solde_rembourse_cents: number;
+  acompte_session_id: string | null;
+  acompte_payment_intent_id: string | null;
+  solde_session_id: string | null;
+  solde_payment_intent_id: string | null;
+  acompte_paye_le: string | null;
+  solde_paye_le: string | null;
+  solde_demande_le: string | null;
+  created_at: string;
+}
+
+/** Durée de validité du lien personnel envoyé après l'appel. */
+export const VALIDITE_INVITATION_HEURES = 72;
+
+/** Acompte arrondi à l'euro. */
+export const acompteDe = (prixCents: number, pourcent: number) => Math.min(prixCents, Math.round((prixCents * pourcent) / 100 / 100) * 100);
+
+/** Places déjà prises par chambre (réservations avec acompte ou réglées). */
+export const placesPrises = (reservations: Pick<ReservationRow, "chambre_id" | "statut">[]) => {
+  const prises = new Map<string, number>();
+  for (const r of reservations)
+    if (r.chambre_id && (r.statut === "acompte" || r.statut === "payee")) prises.set(r.chambre_id, (prises.get(r.chambre_id) ?? 0) + 1);
+  return prises;
+};
+
+/**
+ * Règle d'annulation par le participant (reprise dans les CGV). Pour la changer,
+ * modifier ces paliers : ils servent au texte des CGV et au calcul dans l'administration.
+ */
+export const ANNULATION = {
+  /** Au moins ce nombre de jours avant : tout est remboursé sauf cette part de l'acompte. */
+  joursLongs: 30,
+  partAcompteRetenue: 0.5,
+  /** Entre ces deux seuils : l'acompte est conservé, le solde remboursé. En dessous : rien. */
+  joursCourts: 15,
+};
+
+/** Montant à rembourser si le participant annule à la date `aujourdhui` (null si la date du séjour est inconnue). */
+export const remboursementAnnulation = (
+  r: Pick<ReservationRow, "acompte_cents" | "montant_paye_cents" | "acompte_rembourse_cents" | "solde_rembourse_cents">,
+  dateDebut: string | null,
+  aujourdhui = new Date(),
+) => {
+  if (!dateDebut) return null;
+  const jours = Math.floor((new Date(`${dateDebut}T00:00:00`).getTime() - aujourdhui.getTime()) / 86_400_000);
+  const paye = r.montant_paye_cents - r.acompte_rembourse_cents - r.solde_rembourse_cents;
+  const acompte = r.acompte_cents ?? 0;
+  let du: number;
+  if (jours >= ANNULATION.joursLongs) du = r.montant_paye_cents - Math.round(acompte * ANNULATION.partAcompteRetenue);
+  else if (jours >= ANNULATION.joursCourts) du = r.montant_paye_cents - acompte;
+  else du = 0;
+  return { jours, montant: Math.max(0, Math.min(paye, du - r.acompte_rembourse_cents - r.solde_rembourse_cents)) };
+};

@@ -30,3 +30,30 @@ describe("séjours", () => {
     expect(slugify("Séjour à Paris !")).toBe("sejour-a-paris");
   });
 });
+
+describe("réservation", () => {
+  it("acompte arrondi à l'euro, places prises", async () => {
+    const { acompteDe, placesPrises } = await import("./sejours");
+    expect(acompteDe(159000, 30)).toBe(47700);
+    expect(acompteDe(99050, 30)).toBe(29700);
+    const prises = placesPrises([
+      { chambre_id: "a", statut: "acompte" },
+      { chambre_id: "a", statut: "payee" },
+      { chambre_id: "a", statut: "annulee" },
+      { chambre_id: "b", statut: "invitee" },
+    ]);
+    expect([...prises]).toEqual([["a", 2]]);
+  });
+
+  it("règle d'annulation par paliers", async () => {
+    const { remboursementAnnulation } = await import("./sejours");
+    const r = { acompte_cents: 30000, montant_paye_cents: 100000, acompte_rembourse_cents: 0, solde_rembourse_cents: 0 };
+    const le = (iso: string) => new Date(`${iso}T12:00:00`);
+    expect(remboursementAnnulation(r, null)).toBeNull();
+    expect(remboursementAnnulation(r, "2027-02-12", le("2027-01-01"))).toEqual({ jours: 41, montant: 85000 }); // tout sauf la moitié de l'acompte
+    expect(remboursementAnnulation(r, "2027-02-12", le("2027-01-25"))).toEqual({ jours: 17, montant: 70000 }); // le solde
+    expect(remboursementAnnulation(r, "2027-02-12", le("2027-02-01"))).toEqual({ jours: 10, montant: 0 });
+    // Seul l'acompte payé, annulation tôt : la moitié de l'acompte revient.
+    expect(remboursementAnnulation({ ...r, montant_paye_cents: 30000 }, "2027-02-12", le("2027-01-01"))!.montant).toBe(15000);
+  });
+});

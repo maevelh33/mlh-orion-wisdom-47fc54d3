@@ -4,13 +4,16 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, ExternalLink, Eye, EyeOff, ImagePlus, Phone, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Crown, ExternalLink, Eye, EyeOff, ImagePlus, Mail, Phone, Plus, Trash2, X } from "lucide-react";
+import { callApi } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { photoUrl } from "@/lib/sejoursPhotos";
 import {
   heureAppel,
   jourAppel,
   parsePrix,
-  photoUrl,
+  placesPrises,
+  remboursementAnnulation,
   prixSejour,
   slugify,
   SEJOURS_BUCKET,
@@ -19,6 +22,7 @@ import {
   type ChambreRow,
   type DemandeAppelRow,
   type PhotoRow,
+  type ReservationRow,
   type SejourRow,
   type StatutAppel,
 } from "@/lib/sejours";
@@ -121,6 +125,7 @@ const useTable = <T,>(table: string, key: unknown[], build?: (q: ReturnType<Retu
 
 const useSejoursAdmin = () => useTable<SejourRow>("sejours", [], (q) => q.order("position").order("titre"));
 const useDemandes = () => useTable<DemandeAppelRow>("appel_demandes", [], (q) => q.order("created_at", { ascending: false }));
+const useReservations = () => useTable<ReservationRow>("sejour_reservations", [], (q) => q.order("created_at", { ascending: false }));
 
 /** Échange la position de deux éléments voisins d'une liste. */
 const deplacer = async (table: string, liste: { id: string; position: number }[], index: number, dir: -1 | 1) => {
@@ -146,7 +151,101 @@ const prochainePosition = (liste: { position: number }[]) => Math.max(0, ...list
 const quandAppel = (d: DemandeAppelRow) =>
   d.appel_le ? `${jourAppel(d.appel_le)} à ${heureAppel(d.appel_le)}` : d.disponibilites ? `À fixer · ${d.disponibilites}` : "À fixer";
 
-const DemandeCarte = ({ demande, sejourTitre }: { demande: DemandeAppelRow; sejourTitre: string | null }) => {
+/** Après l'appel : invitation à réserver, suivi de l'acompte et du solde, annulation. */
+const Reservation = ({ demande, reservation, sejour }: { demande: DemandeAppelRow; reservation: ReservationRow | undefined; sejour: SejourRow | undefined }) => {
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<Message>(null);
+  const [busy, setBusy] = useState(false);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin"] });
+  const action = async (body: Record<string, unknown>, ok: (r: Record<string, string>) => string) => {
+    setBusy(true);
+    try {
+      const r = await callApi<Record<string, string>>("admin", body);
+      setMessage({ tone: "success", text: ok(r) });
+    } catch (e) {
+      setMessage({ tone: "danger", text: errorText(e) });
+    }
+    setBusy(false);
+    refresh();
+  };
+  const lien = reservation ? `${window.location.origin}/sejours/reserver/${reservation.token}` : "";
+  const expiree = reservation?.statut === "invitee" && new Date(reservation.expire_le) < new Date();
+
+  const annuler = async () => {
+    if (!reservation) return;
+    const calcul = remboursementAnnulation(reservation, sejour?.date_debut ?? null);
+    const texte = reservation.montant_paye_cents
+      ? calcul
+        ? `\n\nSelon les conditions (${calcul.jours} jours avant le séjour), à rembourser : ${prixSejour(calcul.montant)}. Le remboursement se fait depuis le tableau de bord Stripe (les montants remboursés s'afficheront ici).`
+        : "\n\nIndiquez la date de début du séjour pour calculer le remboursement selon les conditions."
+      : "";
+    if (!confirm(`Annuler la réservation de ${demande.prenom} ${demande.nom} ? Sa place sera libérée.${texte}`)) return;
+    const { error } = await supabase!.from("sejour_reservations").update({ statut: "annulee" }).eq("id", reservation.id);
+    setMessage(error ? { tone: "danger", text: error.message } : { tone: "success", text: "Réservation annulée, place libérée." });
+    refresh();
+  };
+
+  if (!reservation && demande.statut !== "retenu") return null;
+  const rembourse = reservation ? reservation.acompte_rembourse_cents + reservation.solde_rembourse_cents : 0;
+
+  return (
+    <div className="mt-4 p-4 border border-[#c9a44c]/40 bg-[#c9a44c]/5 rounded-sm">
+      <p className="font-body text-[11px] tracking-[0.2em] uppercase text-[#8a6c2c] mb-2">Réservation</p>
+      {!reservation ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <PrimaryButton disabled={busy} onClick={() => action({ action: "sejour-inviter", demandeId: demande.id }, () => `Invitation envoyée à ${demande.email} (lien valable 72 h).`)}>
+            <Mail className="w-4 h-4" /> Inviter à réserver
+          </PrimaryButton>
+          <span className="font-body text-xs text-muted-foreground">Envoie un lien personnel pour choisir sa chambre et payer l'acompte.</span>
+        </div>
+      ) : reservation.statut === "invitee" ? (
+        <div className="space-y-3 font-body text-sm">
+          <p className={expiree ? "text-bordeaux" : "text-foreground"}>
+            {expiree ? "Lien expiré le " : "Lien envoyé, valable jusqu'au "}
+            {jourAppel(reservation.expire_le)} à {heureAppel(reservation.expire_le)}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <SecondaryButton disabled={busy} onClick={() => action({ action: "sejour-inviter", demandeId: demande.id }, () => "Nouveau lien envoyé (72 h).")}>
+              <Mail className="w-4 h-4" /> Renvoyer un lien
+            </SecondaryButton>
+            <SecondaryButton onClick={() => navigator.clipboard.writeText(lien).then(() => setMessage({ tone: "success", text: "Lien copié." }))}>
+              <Copy className="w-4 h-4" /> Copier le lien
+            </SecondaryButton>
+            <SecondaryButton onClick={annuler}>Annuler</SecondaryButton>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3 font-body text-sm">
+          <p className="text-foreground">
+            {reservation.statut === "payee" ? "Entièrement réglée" : reservation.statut === "annulee" ? "Annulée" : "Acompte payé"} · {reservation.chambre_nom ?? "—"} ·{" "}
+            {prixSejour(reservation.montant_paye_cents)} payés sur {reservation.prix_cents != null ? prixSejour(reservation.prix_cents) : "—"}
+            {rembourse > 0 && <span className="text-bordeaux"> · {prixSejour(rembourse)} remboursés</span>}
+          </p>
+          {reservation.solde_demande_le && reservation.statut === "acompte" && (
+            <p className="text-xs text-muted-foreground">Solde demandé le {formatDate(reservation.solde_demande_le)}</p>
+          )}
+          {reservation.statut !== "annulee" && (
+            <div className="flex flex-wrap gap-2">
+              {reservation.statut === "acompte" && (
+                <SecondaryButton disabled={busy} onClick={() => action({ action: "sejour-solde", reservationId: reservation.id }, () => "Demande de solde envoyée.")}>
+                  <Mail className="w-4 h-4" /> Demander le solde
+                </SecondaryButton>
+              )}
+              <SecondaryButton onClick={() => navigator.clipboard.writeText(lien).then(() => setMessage({ tone: "success", text: "Lien copié." }))}>
+                <Copy className="w-4 h-4" /> Copier le lien
+              </SecondaryButton>
+              <SecondaryButton onClick={annuler}>Annuler la réservation</SecondaryButton>
+            </div>
+          )}
+        </div>
+      )}
+      <Msg message={message} />
+    </div>
+  );
+};
+
+const DemandeCarte = ({ demande, sejour, reservation }: { demande: DemandeAppelRow; sejour: SejourRow | undefined; reservation: ReservationRow | undefined }) => {
+  const sejourTitre = sejour?.titre ?? null;
   const queryClient = useQueryClient();
   const [notes, setNotes] = useState(demande.notes);
   const [message, setMessage] = useState<Message>(null);
@@ -195,6 +294,7 @@ const DemandeCarte = ({ demande, sejourTitre }: { demande: DemandeAppelRow; sejo
         </a>
       </div>
       {demande.message && <p className="mt-3 p-3 bg-muted/50 rounded-sm font-body text-sm text-foreground whitespace-pre-line">{demande.message}</p>}
+      <Reservation demande={demande} reservation={reservation} sejour={sejour} />
       <Field label="Mes notes (privées)" className="mt-4">
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} placeholder="Impressions après l'appel, points à vérifier…" />
       </Field>
@@ -216,12 +316,17 @@ const Demandes = () => {
   // Prochains appels d'abord, puis les demandes sans créneau.
   liste.sort((a, b) => (a.appel_le ?? "9999").localeCompare(b.appel_le ?? "9999"));
   const compte = (s: StatutAppel) => (demandes.data ?? []).filter((d) => d.statut === s).length;
-  const titre = (id: string | null) => sejours.data?.find((s) => s.id === id)?.titre ?? null;
+  const reservations = useReservations();
+  // La réservation en cours de chaque demande (la plus récente, hors annulées si possible).
+  const reservationDe = (id: string) => {
+    const liste = (reservations.data ?? []).filter((r) => r.demande_id === id);
+    return liste.find((r) => r.statut !== "annulee") ?? liste[0];
+  };
 
   return (
     <Card
       title="Demandes d'appel"
-      intro="Chaque personne intéressée réserve un appel découverte de 15 minutes. Le statut et vos notes ne sont visibles que par vous."
+      intro="Chaque personne intéressée réserve un appel découverte de 15 minutes. Le statut et vos notes ne sont visibles que par vous. Passez une demande en « Retenu » pour l'inviter à réserver et payer."
     >
       <div className="flex flex-wrap gap-2 mb-6">
         {[...STATUTS_APPEL, { id: "tous" as const, label: "Toutes" }].map((s) => (
@@ -243,7 +348,7 @@ const Demandes = () => {
       ) : liste.length ? (
         <ul className="space-y-3">
           {liste.map((d) => (
-            <DemandeCarte key={d.id} demande={d} sejourTitre={titre(d.sejour_id)} />
+            <DemandeCarte key={d.id} demande={d} sejour={sejours.data?.find((x) => x.id === d.sejour_id)} reservation={reservationDe(d.id)} />
           ))}
         </ul>
       ) : (
@@ -381,6 +486,8 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
     lieu: sejour.lieu,
     dates: sejour.dates,
     ambiance: sejour.ambiance.join(","),
+    acompte_pourcent: String(sejour.acompte_pourcent ?? 30),
+    date_debut: sejour.date_debut ?? "",
   };
   const [form, setForm] = useState(saved);
   const [message, setMessage] = useState<Message>(null);
@@ -397,7 +504,9 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.titre.trim()) return setMessage({ tone: "danger", text: "Le titre est obligatoire." });
-    update({ ...form, titre: form.titre.trim(), ambiance: form.ambiance.split(",") });
+    const acompte = Number(form.acompte_pourcent);
+    if (!Number.isInteger(acompte) || acompte < 1 || acompte > 100) return setMessage({ tone: "danger", text: "L'acompte doit être un pourcentage entre 1 et 100." });
+    update({ ...form, titre: form.titre.trim(), ambiance: form.ambiance.split(","), acompte_pourcent: acompte, date_debut: form.date_debut || null });
   };
   const couleurs = form.ambiance.split(",");
 
@@ -410,11 +519,11 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
         <Field label="Sous-titre">
           <input value={form.sous_titre} onChange={set("sous_titre")} className={inputClass} placeholder="La neige, le calme, les conversations au coin du feu" />
         </Field>
-        <Field label="Statut">
+        <Field label="Inscriptions" hint="Le premier séjour aux inscriptions ouvertes est mis en avant sur la page Séjours.">
           <select value={form.statut} onChange={set("statut")} className={inputClass}>
-            <option value="ouvert">Ouvert (mis en avant, places limitées)</option>
-            <option value="envisage">À venir</option>
-            <option value="complet">Complet</option>
+            <option value="ouvert">Inscriptions ouvertes (page et appel)</option>
+            <option value="envisage">À venir : inscriptions fermées (carte seule)</option>
+            <option value="complet">Complet (page visible, sans appel)</option>
           </select>
         </Field>
         <Field label="Format" hint="Facultatif, ex. « Week-end », « Semaine ».">
@@ -437,7 +546,15 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
           </div>
         </div>
       </div>
-      <Field label="Résumé (carte de la page Séjours)">
+      <div className="grid gap-5 md:grid-cols-2">
+        <Field label="Acompte (%)" hint="Payé à la réservation ; le solde ensuite.">
+          <input inputMode="numeric" value={form.acompte_pourcent} onChange={set("acompte_pourcent")} className={inputClass} />
+        </Field>
+        <Field label="Premier jour du séjour" hint="Sert au calcul des remboursements en cas d'annulation. Non affiché.">
+          <input type="date" value={form.date_debut} onChange={set("date_debut")} className={inputClass} />
+        </Field>
+      </div>
+            <Field label="Résumé (carte de la page Séjours)">
         <textarea rows={2} value={form.resume} onChange={set("resume")} className={inputClass} />
       </Field>
       <Field label="Présentation (page du séjour)" hint="Sautez une ligne entre deux paragraphes.">
@@ -556,7 +673,7 @@ const Photos = ({ sejour }: { sejour: SejourRow }) => {
   );
 };
 
-const ChambreEditeur = ({ chambre, index, liste }: { chambre: ChambreRow; index: number; liste: ChambreRow[] }) => {
+const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow; index: number; liste: ChambreRow[]; prises: number }) => {
   const queryClient = useQueryClient();
   const saved = {
     nom: chambre.nom,
@@ -617,6 +734,9 @@ const ChambreEditeur = ({ chambre, index, liste }: { chambre: ChambreRow; index:
             {chambre.nom}
           </span>
           <span className="ml-3 font-body text-xs text-muted-foreground">{chambre.prix_cents != null ? prixSejour(chambre.prix_cents) : "prix à définir"}</span>
+          <span className={`ml-3 font-body text-xs ${prises > (chambre.places ?? 1) ? "text-destructive" : "text-muted-foreground"}`}>
+            {prises}/{chambre.places ?? 1} réservée{prises > 1 ? "s" : ""}
+          </span>
           {dirty && <span className="ml-3 font-body text-xs text-bordeaux">non enregistré</span>}
         </button>
         <Confirme value={chambre.confirmee} onChange={(v) => update({ confirmee: v }, v ? "Chambre visible sur le site." : "Chambre floutée.")} />
@@ -675,6 +795,8 @@ const ChambreEditeur = ({ chambre, index, liste }: { chambre: ChambreRow; index:
 
 const Chambres = ({ sejour }: { sejour: SejourRow }) => {
   const queryClient = useQueryClient();
+  const reservations = useReservations();
+  const prises = placesPrises((reservations.data ?? []).filter((r) => r.sejour_id === sejour.id));
   const chambres = useTable<ChambreRow>("sejour_chambres", [sejour.id], (q) => q.eq("sejour_id", sejour.id).order("position").order("created_at"));
   const liste = chambres.data ?? [];
   const ajouter = async (vip: boolean) => {
@@ -685,7 +807,7 @@ const Chambres = ({ sejour }: { sejour: SejourRow }) => {
     <div>
       <ul className="space-y-2 mb-4">
         {liste.map((c, i) => (
-          <ChambreEditeur key={c.id} chambre={c} index={i} liste={liste} />
+          <ChambreEditeur key={c.id} chambre={c} index={i} liste={liste} prises={prises.get(c.id) ?? 0} />
         ))}
       </ul>
       <div className="flex flex-wrap gap-3">
@@ -811,7 +933,7 @@ const SejourEditeur = ({ sejour, index, liste }: { sejour: SejourRow; index: num
         <button type="button" onClick={() => setOpen((o) => !o)} className="flex-1 min-w-0 text-left">
           <span className="font-display text-lg text-foreground">{sejour.titre}</span>
           <span className="ml-3 font-body text-xs text-muted-foreground">
-            {sejour.statut === "ouvert" ? "Ouvert" : sejour.statut === "complet" ? "Complet" : "À venir"}
+            {sejour.statut === "ouvert" ? "Inscriptions ouvertes" : sejour.statut === "complet" ? "Complet" : "À venir · inscriptions fermées"}
             {!sejour.publie && " · masqué"}
           </span>
         </button>
@@ -827,7 +949,7 @@ const SejourEditeur = ({ sejour, index, liste }: { sejour: SejourRow; index: num
           />
           Publié
         </label>
-        <Link to={`/sejours/${sejour.id}`} target="_blank" className="p-1.5 text-muted-foreground hover:text-foreground" title="Voir la page">
+        <Link to={`/sejours/${sejour.id}`} target="_blank" className="p-1.5 text-muted-foreground hover:text-foreground" title="Voir la page (aperçu, même inscriptions fermées)">
           <ExternalLink className="w-4 h-4" />
         </Link>
         <span className="flex">
@@ -882,6 +1004,7 @@ const ListeSejours = () => {
     const id = slugify(titre.replace(/^séjour\s+(dans un|dans une|au|à la|à|en)\s+/i, ""));
     if (!titre.trim() || !id) return setMessage({ tone: "danger", text: "Donnez un titre au séjour." });
     if (liste.some((s) => s.id === id)) return setMessage({ tone: "danger", text: "Un séjour porte déjà ce nom." });
+    if (id === "reserver") return setMessage({ tone: "danger", text: "Ce nom est réservé par le site. Choisissez-en un autre." });
     const { error } = await supabase!.from("sejours").insert({ id, titre: titre.trim(), position: prochainePosition(liste) });
     setMessage(error ? { tone: "danger", text: error.message } : { tone: "success", text: `Séjour créé : mlhorion.com/sejours/${id}` });
     setTitre("");
@@ -894,7 +1017,8 @@ const ListeSejours = () => {
       intro={
         <>
           Ouvrez un séjour pour modifier ses textes, son lieu, ses photos, ses chambres et ses activités. Tout ce qui est <strong>flouté</strong>{" "}
-          apparaît flou sur le site, sans son contenu (les prix flous ne peuvent pas être lus).
+          apparaît flou sur le site, sans son contenu (les prix flous ne peuvent pas être lus). Tout nouvel élément commence flouté, et ce
+          qui est laissé vide (prix, lieu, dates, photos) reste flou même confirmé.
         </>
       }
     >

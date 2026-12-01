@@ -62,10 +62,16 @@ describe("migration séjours", () => {
     await asUser(ADMIN, "insert into public.sejour_photos (sejour_id, position, path, legende) values ('paris', 2, 'paris/b.jpg', 'Salon'), ('paris', 1, 'paris/a.jpg', 'Façade')");
     const paris = (await asUser<{ couverture: string; couverture_confirmee: boolean }>(null, "select couverture, couverture_confirmee from public.sejours_liste() where id = 'paris'"))[0];
     expect(paris).toEqual({ couverture: "paris/a.jpg", couverture_confirmee: false });
-    expect((await detail(null, "paris"))!.photos.map((p) => [p.path, p.legende])).toEqual([["paris/a.jpg", null], ["paris/b.jpg", null]]);
+    expect((await detail(ADMIN, "paris"))!.photos.map((p) => [p.path, p.legende])).toEqual([["paris/a.jpg", null], ["paris/b.jpg", null]]);
+
+    // Séjour à venir (inscriptions fermées) : page invisible, sauf en aperçu pour l'administratrice.
+    expect(await detail(CLIENT, "chateau")).toBeNull();
+    expect((await detail(ADMIN, "chateau")) as unknown as { titre: string }).toMatchObject({ titre: "Séjour au Château" });
+    await asUser(ADMIN, "update public.sejours set statut = 'complet' where id = 'chateau'");
+    expect(await detail(null, "chateau")).not.toBeNull();
 
     await asUser(ADMIN, "update public.sejours set publie = false where id = 'lyon'");
-    expect(await detail(null, "lyon")).toBeNull();
+    expect(await detail(ADMIN, "lyon")).toBeNull();
     expect(await asUser(null, "select id from public.sejours_liste() where id = 'lyon'")).toEqual([]);
   });
 
@@ -96,5 +102,27 @@ describe("migration séjours", () => {
     ).rejects.toThrow(/duplicate key/);
     await asUser(ADMIN, "update public.appel_demandes set statut = 'annule', creneau_id = null");
     expect(await asUser(null, "select id from public.creneaux_libres()")).toHaveLength(2);
+  });
+});
+
+describe("réservations de séjour", () => {
+  it("chacun ne voit que ses réservations ; rattachées au compte créé avec le même e-mail", async () => {
+    const NOUVEAU = "00000000-0000-0000-0000-0000000000d1";
+    await db.query(
+      `insert into public.sejour_reservations (sejour_id, email, prenom, nom, token, expire_le) values
+        ('chalet', 'Nouvelle@Example.com', 'Nina', 'N', 'tok-nina-0000000000000000000', now() + interval '3 days'),
+        ('chalet', 'autre@example.com', 'Paul', 'P', 'tok-paul-0000000000000000000', now() + interval '3 days')`,
+    );
+    await db.query(`insert into auth.users (id, email) values ($1, 'nouvelle@example.com')`, [NOUVEAU]);
+    expect(await asUser(NOUVEAU, "select prenom from public.sejour_reservations")).toEqual([{ prenom: "Nina" }]);
+    expect(await asUser(CLIENT, "select prenom from public.sejour_reservations")).toEqual([]);
+    expect(await asUser(ADMIN, "select prenom from public.sejour_reservations")).toHaveLength(2);
+    await expect(asUser(NOUVEAU, "update public.sejour_reservations set statut = 'payee'")).resolves.toEqual([]);
+    expect((await db.query<{ statut: string }>("select statut from public.sejour_reservations where prenom = 'Nina'")).rows[0].statut).toBe("invitee");
+  });
+
+  it("acompte de 30 % par défaut, réglable entre 1 et 100 %", async () => {
+    expect((await db.query<{ acompte_pourcent: number }>("select acompte_pourcent from public.sejours where id = 'chalet'")).rows[0].acompte_pourcent).toBe(30);
+    await expect(db.query("update public.sejours set acompte_pourcent = 0 where id = 'chalet'")).rejects.toThrow(/check/);
   });
 });

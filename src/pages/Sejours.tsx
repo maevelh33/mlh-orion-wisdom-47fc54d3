@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Minus, Users } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import FadeIn from "@/components/FadeIn";
@@ -16,7 +16,8 @@ import {
   texteDore,
 } from "@/components/SejoursDecor";
 import { LISTE_PRIORITAIRE_URL, concept, etapes, inclus, nonInclus, piliers, questions, signature } from "@/data/sejours";
-import { photoUrl, type SejourCarte } from "@/lib/sejours";
+import { type SejourCarte } from "@/lib/sejours";
+import { photoUrl } from "@/lib/sejoursPhotos";
 import { useSejoursListe } from "@/shop/useSejours";
 
 const lienSejour = (s: SejourCarte) => `/sejours/${s.id}`;
@@ -85,7 +86,7 @@ const ProchainSejour = ({ sejour }: { sejour: SejourCarte }) => (
           <div className="relative p-8 md:p-12 flex flex-col justify-center">
             <div className="flex flex-wrap items-center gap-3 mb-6">
               <span className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#c9a44c]/60 font-body text-[10px] tracking-[0.3em] uppercase text-[#e0c27a]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#e0c27a] animate-pulse" /> Ouvert
+                <span className="w-1.5 h-1.5 rounded-full bg-[#e0c27a] animate-pulse" /> Inscriptions ouvertes
               </span>
               <span className="font-body text-[10px] tracking-[0.3em] uppercase text-[#f5ead6]/80">Places limitées</span>
             </div>
@@ -132,7 +133,7 @@ const AutresSejours = ({ liste }: { liste: SejourCarte[] }) => {
             </div>
           </div>
           <p className="font-body text-sm text-muted-foreground -mt-4 mb-8 max-w-xl">
-            Les lieux sont en cours de sélection. Dites-nous lesquels vous tentent : les plus demandés ouvriront en premier.
+            Les lieux sont en cours de sélection. Rejoignez la liste prioritaire pour être prévenu dès l'ouverture des inscriptions.
           </p>
         </FadeIn>
       </div>
@@ -141,29 +142,58 @@ const AutresSejours = ({ liste }: { liste: SejourCarte[] }) => {
         ref={rail}
         className="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth px-6 scroll-px-6 md:px-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))] md:scroll-px-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))] pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {liste.map((s) => (
-          <article key={s.id} className="snap-start shrink-0 w-[82%] sm:w-[340px] flex flex-col bg-background border border-border rounded-sm overflow-hidden">
-            <Link to={lienSejour(s)} className="relative block" tabIndex={-1} aria-hidden="true">
+        {liste.map((s) => {
+          // Inscriptions fermées : carte seule, ni page ni appel.
+          const accessible = s.statut !== "envisage";
+          const image = (
+            <>
               <Visuel src={photoUrl(s.couverture)} confirmee={Boolean(s.couverture_confirmee)} ambiance={s.ambiance} className="h-44" />
               <span className="absolute top-3 left-3 px-2.5 py-1 bg-background/85 backdrop-blur-sm font-body text-[10px] tracking-[0.25em] uppercase text-foreground/80">
-                {s.statut === "complet" ? "Complet" : s.statut === "ouvert" ? "Ouvert" : "À venir"}
+                {s.statut === "complet" ? "Complet" : s.statut === "ouvert" ? "Inscriptions ouvertes" : "À venir"}
               </span>
-            </Link>
-            <div className="flex-1 flex flex-col p-6">
-              <h3 className="font-display text-2xl text-foreground leading-tight mb-1">{s.titre}</h3>
-              {s.sous_titre && <p className="font-display italic text-base text-bordeaux mb-3">{s.sous_titre}</p>}
-              {s.format && <p className="font-body text-xs text-muted-foreground mb-3">{s.format}</p>}
-              <p className="font-body text-sm leading-relaxed text-foreground/80 mb-6 flex-1">{s.resume}</p>
-              <Link
-                to={lienSejour(s)}
-                aria-label={`Ça m'intéresse : ${s.titre}`}
-                className="inline-flex items-center justify-center gap-2 font-body text-xs tracking-[0.2em] uppercase px-6 py-3 border border-bordeaux/40 text-bordeaux hover:bg-bordeaux hover:text-primary-foreground transition-colors"
-              >
-                Ça m'intéresse
-              </Link>
-            </div>
-          </article>
-        ))}
+            </>
+          );
+          return (
+            <article key={s.id} className="snap-start shrink-0 w-[82%] sm:w-[340px] flex flex-col bg-background border border-border rounded-sm overflow-hidden">
+              {accessible ? (
+                <Link to={lienSejour(s)} className="relative block" tabIndex={-1} aria-hidden="true">
+                  {image}
+                </Link>
+              ) : (
+                <div className="relative">{image}</div>
+              )}
+              <div className="flex-1 flex flex-col p-6">
+                <h3 className="font-display text-2xl text-foreground leading-tight mb-1">{s.titre}</h3>
+                {s.sous_titre && <p className="font-display italic text-base text-bordeaux mb-3">{s.sous_titre}</p>}
+                {s.format && <p className="font-body text-xs text-muted-foreground mb-3">{s.format}</p>}
+                <p className="font-body text-sm leading-relaxed text-foreground/80 mb-6 flex-1">{s.resume}</p>
+                {accessible ? (
+                  <Link
+                    to={lienSejour(s)}
+                    aria-label={`${s.statut === "complet" ? "Découvrir" : "Ça m'intéresse"} : ${s.titre}`}
+                    className="inline-flex items-center justify-center gap-2 font-body text-xs tracking-[0.2em] uppercase px-6 py-3 border border-bordeaux/40 text-bordeaux hover:bg-bordeaux hover:text-primary-foreground transition-colors"
+                  >
+                    {s.statut === "complet" ? "Découvrir" : "Ça m'intéresse"}
+                  </Link>
+                ) : (
+                  <div className="text-center">
+                    <p className="inline-flex items-center justify-center gap-2 w-full px-6 py-3 border border-border font-body text-xs tracking-[0.2em] uppercase text-muted-foreground">
+                      <Lock className="w-3.5 h-3.5" /> Inscriptions bientôt ouvertes
+                    </p>
+                    <a
+                      href={LISTE_PRIORITAIRE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block mt-3 font-body text-xs text-bordeaux underline-offset-4 hover:underline"
+                    >
+                      Être prévenu de l'ouverture
+                    </a>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

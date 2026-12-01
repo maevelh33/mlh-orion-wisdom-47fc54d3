@@ -23,6 +23,7 @@ const Formation = lazy(() => import("./pages/Formation"));
 const Sejours = lazy(() => import("./pages/Sejours"));
 const SejourDetail = lazy(() => import("./pages/SejourDetail"));
 const SejourAppel = lazy(() => import("./pages/SejourAppel"));
+const SejourReservation = lazy(() => import("./pages/SejourReservation"));
 const FormationEspace = lazy(() => import("./pages/FormationEspace"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Legal = lazy(() => import("./pages/Legal"));
@@ -50,6 +51,7 @@ const App = () => (
                 <Route path="/sejours" element={<Sejours />} />
                 <Route path="/sejours/:id" element={<SejourDetail />} />
                 <Route path="/sejours/:id/appel" element={<SejourAppel />} />
+                <Route path="/sejours/reserver/:token" element={<SejourReservation />} />
                 <Route path="/connexion" element={<Connexion />} />
                 <Route
                   path="/compte"

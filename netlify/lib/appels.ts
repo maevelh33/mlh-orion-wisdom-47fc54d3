@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { appelConfirmationEmail, appelNotificationEmail, type AppelResume, type Mailer } from "./email";
 
 export interface DemandeAppel {
-  sejourId: string | null;
+  sejourId: string;
   prenom: string;
   nom: string;
   email: string;
@@ -34,6 +34,7 @@ export const validerDemande = (body: Record<string, unknown>): { error: string }
   if (!creneauId && !disponibilites) return { error: "Choisissez un créneau, ou indiquez vos disponibilités." };
   const message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
   const sejourId = typeof body.sejourId === "string" && /^[a-z0-9-]{1,60}$/.test(body.sejourId) ? body.sejourId : null;
+  if (!sejourId) return { error: "Séjour introuvable." };
   return { demande: { sejourId, prenom, nom, email, telephone, message, creneauId, disponibilites: creneauId ? "" : disponibilites } };
 };
 
@@ -53,11 +54,10 @@ export class DemandeRefusee extends Error {
 
 /** Enregistre la demande, puis prévient la personne et l'administratrice. */
 export const enregistrerDemande = async (db: SupabaseClient, mailer: Mailer, demande: DemandeAppel, site: string) => {
-  let sejourTitre: string | null = null;
-  if (demande.sejourId) {
-    const { data } = await db.from("sejours").select("titre").eq("id", demande.sejourId).maybeSingle();
-    sejourTitre = data?.titre ?? null;
-  }
+  // Seuls les séjours aux inscriptions ouvertes acceptent des demandes d'appel.
+  const { data: sejour } = await db.from("sejours").select("titre, statut, publie").eq("id", demande.sejourId).maybeSingle();
+  if (!sejour?.publie || sejour.statut !== "ouvert") throw new DemandeRefusee("Les inscriptions à ce séjour ne sont pas ouvertes.", 403);
+  const sejourTitre: string = sejour.titre;
 
   let appelLe: string | null = null;
   if (demande.creneauId) {
@@ -69,7 +69,7 @@ export const enregistrerDemande = async (db: SupabaseClient, mailer: Mailer, dem
   }
 
   const { error } = await db.from("appel_demandes").insert({
-    sejour_id: sejourTitre ? demande.sejourId : null,
+    sejour_id: demande.sejourId,
     prenom: demande.prenom,
     nom: demande.nom,
     email: demande.email,

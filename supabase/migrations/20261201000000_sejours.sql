@@ -13,6 +13,7 @@ create table public.sejours (
   sous_titre         text not null default '',        -- « La neige, le calme, … »
   resume             text not null default '',        -- quelques lignes sur la carte
   presentation       text not null default '',        -- texte de la page du séjour
+  -- ouvert : inscriptions ouvertes (page et appel) ; envisage : à venir, carte seule ; complet : page sans appel
   statut             text not null default 'envisage' check (statut in ('ouvert', 'envisage', 'complet')),
   format             text not null default '',        -- « Week-end », « Semaine »…
   lieu               text not null default '',
@@ -167,7 +168,8 @@ language sql stable security definer set search_path = public as $$
         from public.sejour_activites a where a.sejour_id = s.id), '[]'::jsonb)
   )
   from public.sejours s
-  where s.id = sejour and s.publie;
+  -- Séjour « à venir » : inscriptions fermées, page visible seulement par l'administratrice (aperçu).
+  where s.id = sejour and s.publie and (s.statut <> 'envisage' or public.is_admin());
 $$;
 
 -- Créneaux d'appel encore libres (au moins 2 h à l'avance), sans rien sur les autres demandes.
