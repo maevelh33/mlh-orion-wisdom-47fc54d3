@@ -54,7 +54,7 @@ export const inclus = [
   "Le carnet du séjour et le groupe privé avant le départ",
 ];
 
-export const nonInclus = ["Les repas (cuisine équipée, courses communes possibles)", "Le transport jusqu'au lieu"];
+export const nonInclus = ["Les repas : on cuisine souvent ensemble, chacun avec ses courses", "Le transport jusqu'au lieu"];
 
 /** Texte affiché avant la réservation de l'appel, sur la page de chaque séjour. */
 export const appelDecouverte = {
@@ -94,6 +94,6 @@ export const questions = [
   },
   {
     q: "Et les repas ?",
-    r: "Ils ne sont pas compris, pour garder des prix accessibles. Les lieux ont une cuisine équipée : on cuisine souvent ensemble, et c'est l'un des meilleurs moments.",
+    r: "Ils ne sont pas compris, pour garder des prix accessibles. Les lieux ont une cuisine équipée : on cuisine souvent ensemble, chacun avec ses courses, et c'est l'un des meilleurs moments.",
   },
 ];
