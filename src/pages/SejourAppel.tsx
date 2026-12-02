@@ -95,9 +95,9 @@ const SejourAppel = () => {
           <h1 className="font-display text-3xl md:text-4xl font-light text-foreground mb-4">{closes ? "Les inscriptions sont closes" : "Les inscriptions ne sont pas ouvertes"}</h1>
           <p className="font-body text-base text-muted-foreground mb-10">
             {closes
-              ? "La date limite d'inscription à ce séjour est passée. Les prochaines dates seront annoncées sur la liste prioritaire."
+              ? "La date limite d'inscription à ce séjour est passée. Les prochaines dates seront annoncées sur la page Séjours."
               : sejour?.statut === "complet"
-              ? "Ce séjour est complet. Les prochaines dates seront annoncées sur la liste prioritaire."
+              ? "Ce séjour est complet. Les prochaines dates seront annoncées sur la page Séjours."
               : "Les réservations d'appel ouvriront avec les inscriptions de ce séjour."}
           </p>
           <BoutonDore to="/sejours">Voir les séjours</BoutonDore>

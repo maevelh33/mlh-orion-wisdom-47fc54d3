@@ -353,9 +353,9 @@ const AppelCta = ({ sejour }: { sejour: Detail }) => (
       {sejour.statut === "envisage" ? (
         <p className="font-display italic text-xl text-[#f5ead6]">Les inscriptions ne sont pas encore ouvertes.</p>
       ) : sejour.statut === "complet" ? (
-        <p className="font-display italic text-xl text-[#f5ead6]">Ce séjour est complet. Les prochaines dates seront annoncées sur la liste prioritaire.</p>
+        <p className="font-display italic text-xl text-[#f5ead6]">Ce séjour est complet. Les prochaines dates seront annoncées sur la page Séjours.</p>
       ) : inscriptionsCloses(sejour.date_limite_inscription) ? (
-        <p className="font-display italic text-xl text-[#f5ead6]">Les inscriptions à ce séjour sont closes. Les prochaines dates seront annoncées sur la liste prioritaire.</p>
+        <p className="font-display italic text-xl text-[#f5ead6]">Les inscriptions à ce séjour sont closes. Les prochaines dates seront annoncées sur la page Séjours.</p>
       ) : (
         <>
           <BoutonDore to={`/sejours/${sejour.id}/appel`}>

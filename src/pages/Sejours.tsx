@@ -15,7 +15,7 @@ import {
   fondBordeaux,
   texteDore,
 } from "@/components/SejoursDecor";
-import { LISTE_PRIORITAIRE_URL, concept, etapes, inclus, nonInclus, piliers, questions, signature } from "@/data/sejours";
+import { concept, etapes, inclus, nonInclus, piliers, questions, signature } from "@/data/sejours";
 import { type SejourCarte } from "@/lib/sejours";
 import { photoUrl } from "@/lib/sejoursPhotos";
 import { useSejoursListe } from "@/shop/useSejours";
@@ -34,9 +34,6 @@ const Hero = () => (
       <Separateur className="my-7 md:my-9" />
       <p className="font-display italic text-xl md:text-3xl text-[#f5ead6] leading-snug max-w-2xl mx-auto">{signature}</p>
       <p className="mt-6 font-body text-[10px] md:text-xs tracking-[0.5em] uppercase text-[#c9a44c]/90">Maëve Orion</p>
-      <div className="mt-10 md:mt-12">
-        <BoutonDore href={LISTE_PRIORITAIRE_URL}>Rejoindre la liste prioritaire</BoutonDore>
-      </div>
     </FadeIn>
   </section>
 );
@@ -133,7 +130,7 @@ const AutresSejours = ({ liste }: { liste: SejourCarte[] }) => {
             </div>
           </div>
           <p className="font-body text-sm text-muted-foreground -mt-4 mb-8 max-w-xl">
-            Les lieux sont en cours de sélection. Rejoignez la liste prioritaire pour être prévenu dès l'ouverture des inscriptions.
+            Les lieux sont en cours de sélection. Les inscriptions ouvriront séjour après séjour.
           </p>
         </FadeIn>
       </div>
@@ -180,14 +177,6 @@ const AutresSejours = ({ liste }: { liste: SejourCarte[] }) => {
                     <p className="inline-flex items-center justify-center gap-2 w-full px-6 py-3 border border-border font-body text-xs tracking-[0.2em] uppercase text-muted-foreground">
                       <Lock className="w-3.5 h-3.5" /> Inscriptions bientôt ouvertes
                     </p>
-                    <a
-                      href={LISTE_PRIORITAIRE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-block mt-3 font-body text-xs text-bordeaux underline-offset-4 hover:underline"
-                    >
-                      Être prévenu de l'ouverture
-                    </a>
                   </div>
                 )}
               </div>
@@ -266,22 +255,6 @@ const Faq = () => (
   </section>
 );
 
-const AppelFinal = () => (
-  <section className={`relative overflow-hidden ${fondBordeaux} px-6 py-20 md:py-28`}>
-    <Poussiere />
-    <CadreDore />
-    <FadeIn className="relative max-w-2xl mx-auto text-center">
-      <CeintureOrion className="mb-8" />
-      <h2 className={`font-display text-4xl md:text-5xl font-light mb-5 ${texteDore}`}>Être parmi les premiers</h2>
-      <p className="font-body text-sm md:text-base leading-relaxed text-[#f5ead6]/85 mb-10">
-        Inscrivez-vous sur la liste prioritaire : chaque nouveau séjour, ses dates et ses tarifs vous parviennent avant tout le monde. Sans
-        engagement.
-      </p>
-      <BoutonDore href={LISTE_PRIORITAIRE_URL}>Rejoindre la liste prioritaire</BoutonDore>
-    </FadeIn>
-  </section>
-);
-
 /** Page « Séjours Orion » : séjours de conversation en petit groupe, dans des lieux d'exception. */
 const Sejours = () => {
   const { sejours = [] } = useSejoursListe();
@@ -301,7 +274,6 @@ const Sejours = () => {
           <Inclus />
         </section>
         <Faq />
-        <AppelFinal />
       </main>
       <Footer />
     </div>

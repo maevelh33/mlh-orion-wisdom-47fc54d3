@@ -4,10 +4,6 @@
 // tant que la base de données n'est pas joignable.
 import { ANNULATION, type SejourCarte } from "@/lib/sejours";
 
-/** Formulaire Google « liste prioritaire » (bouton du haut et de la fin de page). */
-export const LISTE_PRIORITAIRE_URL =
-  "https://docs.google.com/forms/d/1vjUoZ9i-QixiClRw4Upn1-vR735kipqAjzWgc26OKSs/viewform";
-
 export const signature = "Séjours, rencontres et conversations dans des lieux d'exception";
 
 const carte = (id: string, titre: string, sous_titre: string, resume: string, ambiance: string[], statut: SejourCarte["statut"] = "envisage"): SejourCarte => ({
