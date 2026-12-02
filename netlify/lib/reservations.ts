@@ -5,6 +5,8 @@ import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   acompteDe,
+  capaciteChambre,
+  chambreReservee,
   placesPrises,
   prixSejour,
   VALIDITE_INVITATION_HEURES,
@@ -50,6 +52,7 @@ interface ChambreInfos {
   avantages: string;
   photo_path: string | null;
   prix_cents: number | null;
+  prix_duo_cents: number | null;
   places: number | null;
   confirmee: boolean;
   position: number;
@@ -76,7 +79,7 @@ const reservationParToken = async (db: SupabaseClient, token: string) => {
 /** Chambres confirmées et tarifées, avec les places restantes. */
 const chambresDisponibles = async (db: SupabaseClient, sejour: SejourInfos) => {
   const chambres = await one<ChambreInfos[]>(db.from("sejour_chambres").select("*").eq("sejour_id", sejour.id).order("position"));
-  const reservations = await one<ReservationRow[]>(db.from("sejour_reservations").select("chambre_id, statut").eq("sejour_id", sejour.id));
+  const reservations = await one<ReservationRow[]>(db.from("sejour_reservations").select("chambre_id, statut, duo").eq("sejour_id", sejour.id));
   const prises = placesPrises(reservations);
   return chambres
     .filter((c) => c.confirmee && c.prix_cents != null)
@@ -90,8 +93,10 @@ const chambresDisponibles = async (db: SupabaseClient, sejour: SejourInfos) => {
       photo_path: c.photo_path,
       prix_cents: c.prix_cents!,
       acompte_cents: acompteDe(c.prix_cents!, sejour.acompte_pourcent),
-      // Sans nombre de places renseigné : une place.
-      places_restantes: Math.max(0, (c.places ?? 1) - (prises.get(c.id) ?? 0)),
+      // Offre Duo : prix total pour deux personnes, qui occupent deux places.
+      prix_duo_cents: c.prix_duo_cents,
+      acompte_duo_cents: c.prix_duo_cents != null ? acompteDe(c.prix_duo_cents, sejour.acompte_pourcent) : null,
+      places_restantes: Math.max(0, capaciteChambre(c) - (prises.get(c.id) ?? 0)),
     }));
 };
 
@@ -124,7 +129,7 @@ export const voirReservation = async (db: SupabaseClient, token: string) => {
     chambres: etat === "choisir" ? await chambresDisponibles(db, sejour) : [],
     reservation:
       etat === "acompte" || etat === "payee"
-        ? { chambre: r.chambre_nom, prix_cents: r.prix_cents, acompte_cents: r.acompte_cents, paye_cents: paye, solde_cents: Math.max(0, (r.prix_cents ?? 0) - paye) }
+        ? { chambre: chambreReservee(r), duo: r.duo, prix_cents: r.prix_cents, acompte_cents: r.acompte_cents, paye_cents: paye, solde_cents: Math.max(0, (r.prix_cents ?? 0) - paye) }
         : null,
   };
 };
@@ -135,12 +140,13 @@ export const buildSejourCheckoutParams = (opts: {
   sejourTitre: string;
   part: "acompte" | "solde";
   chambre: { id: string; nom: string };
+  duo?: { accompagnant: string } | null;
   montant: number;
   prix: number;
   acompte: number;
   site: string;
 }): Stripe.Checkout.SessionCreateParams => {
-  const { reservation, sejourTitre, part, chambre, montant, prix, acompte, site } = opts;
+  const { reservation, sejourTitre, part, chambre, duo, montant, prix, acompte, site } = opts;
   const metadata: Record<string, string> = {
     kind: "sejour",
     reservation_id: reservation.id,
@@ -149,6 +155,7 @@ export const buildSejourCheckoutParams = (opts: {
     chambre_nom: chambre.nom.slice(0, 200),
     prix_cents: String(prix),
     acompte_cents: String(acompte),
+    ...(duo ? { duo: "1", accompagnant: duo.accompagnant.slice(0, 200) } : {}),
   };
   return {
     mode: "payment",
@@ -161,7 +168,9 @@ export const buildSejourCheckoutParams = (opts: {
           unit_amount: montant,
           product_data: {
             name: `${part === "acompte" ? "Acompte" : "Solde"} — ${sejourTitre}`,
-            description: `${chambre.nom} · prix total ${prixSejour(prix)} par personne`,
+            description: duo
+              ? `${chambre.nom} · Duo avec ${duo.accompagnant} · prix total ${prixSejour(prix)} pour deux personnes`
+              : `${chambre.nom} · prix total ${prixSejour(prix)} par personne`,
           },
         },
       },
@@ -182,7 +191,14 @@ export const buildSejourCheckoutParams = (opts: {
 };
 
 /** Crée la session de paiement : acompte (avec choix de la chambre) ou solde. */
-export const payerReservation = async (db: SupabaseClient, stripe: Stripe, token: string, chambreId: string | null, site: string) => {
+export const payerReservation = async (
+  db: SupabaseClient,
+  stripe: Stripe,
+  token: string,
+  chambreId: string | null,
+  site: string,
+  choix: { duo?: boolean; accompagnant?: string } = {},
+) => {
   const r = await reservationParToken(db, token);
   const sejour = await sejourDe(db, r.sejour_id);
   if (!sejour) throw new ReservationRefusee("Ce séjour n'existe plus.", 404);
@@ -192,8 +208,20 @@ export const payerReservation = async (db: SupabaseClient, stripe: Stripe, token
     const chambre = (await chambresDisponibles(db, sejour)).find((c) => c.id === chambreId);
     if (!chambre) throw new ReservationRefusee("Choisissez une chambre.");
     if (chambre.places_restantes < 1) throw new ReservationRefusee("Cette chambre vient d'être réservée. Choisissez-en une autre.", 409);
+    let duo: { accompagnant: string } | null = null;
+    let prix = chambre.prix_cents;
+    let acompte = chambre.acompte_cents;
+    if (choix.duo) {
+      const accompagnant = (choix.accompagnant ?? "").trim().replace(/\s+/g, " ");
+      if (chambre.prix_duo_cents == null || chambre.acompte_duo_cents == null) throw new ReservationRefusee("Cette chambre ne propose pas l'offre Duo.");
+      if (chambre.places_restantes < 2) throw new ReservationRefusee("Il ne reste qu'une place dans cette chambre : l'offre Duo n'est plus possible.", 409);
+      if (accompagnant.length < 2 || accompagnant.length > 120) throw new ReservationRefusee("Indiquez le prénom et le nom de la personne qui vous accompagne.");
+      duo = { accompagnant };
+      prix = chambre.prix_duo_cents;
+      acompte = chambre.acompte_duo_cents;
+    }
     const session = await stripe.checkout.sessions.create(
-      buildSejourCheckoutParams({ reservation: r, sejourTitre: sejour.titre, part: "acompte", chambre, montant: chambre.acompte_cents, prix: chambre.prix_cents, acompte: chambre.acompte_cents, site }),
+      buildSejourCheckoutParams({ reservation: r, sejourTitre: sejour.titre, part: "acompte", chambre, duo, montant: acompte, prix, acompte, site }),
     );
     return { url: session.url! };
   }
@@ -201,7 +229,7 @@ export const payerReservation = async (db: SupabaseClient, stripe: Stripe, token
     const solde = (r.prix_cents ?? 0) - r.montant_paye_cents;
     if (solde <= 0 || !r.chambre_id) throw new ReservationRefusee("Il n'y a plus rien à régler.");
     const session = await stripe.checkout.sessions.create(
-      buildSejourCheckoutParams({ reservation: r, sejourTitre: sejour.titre, part: "solde", chambre: { id: r.chambre_id, nom: r.chambre_nom ?? "" }, montant: solde, prix: r.prix_cents!, acompte: r.acompte_cents ?? 0, site }),
+      buildSejourCheckoutParams({ reservation: r, sejourTitre: sejour.titre, part: "solde", chambre: { id: r.chambre_id, nom: r.chambre_nom ?? "" }, duo: r.duo ? { accompagnant: r.accompagnant ?? "" } : null, montant: solde, prix: r.prix_cents!, acompte: r.acompte_cents ?? 0, site }),
     );
     return { url: session.url! };
   }
@@ -219,7 +247,7 @@ const resume = (r: ReservationRow, sejourTitre: string, site: string): Reservati
   email: r.email,
   sejourTitre,
   lien: lienReservation(site, r.token),
-  chambre: r.chambre_nom,
+  chambre: chambreReservee(r),
   acompte: r.acompte_cents != null ? prixSejour(r.acompte_cents) : undefined,
   solde: r.prix_cents != null ? prixSejour(Math.max(0, r.prix_cents - r.montant_paye_cents)) : undefined,
   total: r.prix_cents != null ? prixSejour(r.prix_cents) : undefined,
@@ -313,6 +341,8 @@ export const handleSejourSession = async (event: Stripe.Event, deps: SejourDeps)
           statut: Number(m.acompte_cents) >= Number(m.prix_cents) ? "payee" : "acompte",
           chambre_id: m.chambre_id,
           chambre_nom: m.chambre_nom,
+          duo: m.duo === "1",
+          accompagnant: m.duo === "1" ? (m.accompagnant ?? null) : null,
           prix_cents: Number(m.prix_cents),
           acompte_cents: Number(m.acompte_cents),
           montant_paye_cents: r.montant_paye_cents + montant,

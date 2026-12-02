@@ -9,6 +9,8 @@ import { callApi } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { photoUrl } from "@/lib/sejoursPhotos";
 import {
+  capaciteChambre,
+  chambreReservee,
   heureAppel,
   jourAppel,
   parsePrix,
@@ -217,7 +219,7 @@ const Reservation = ({ demande, reservation, sejour }: { demande: DemandeAppelRo
       ) : (
         <div className="space-y-3 font-body text-sm">
           <p className="text-foreground">
-            {reservation.statut === "payee" ? "Entièrement réglée" : reservation.statut === "annulee" ? "Annulée" : "Acompte payé"} · {reservation.chambre_nom ?? "—"} ·{" "}
+            {reservation.statut === "payee" ? "Entièrement réglée" : reservation.statut === "annulee" ? "Annulée" : "Acompte payé"} · {chambreReservee(reservation) ?? "—"} ·{" "}
             {prixSejour(reservation.montant_paye_cents)} payés sur {reservation.prix_cents != null ? prixSejour(reservation.prix_cents) : "—"}
             {rembourse > 0 && <span className="text-bordeaux"> · {prixSejour(rembourse)} remboursés</span>}
           </p>
@@ -673,13 +675,16 @@ const Photos = ({ sejour }: { sejour: SejourRow }) => {
   );
 };
 
+const euros = (cents: number | null) => (cents != null ? (cents / 100).toFixed(2).replace(".", ",").replace(",00", "") : "");
+
 const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow; index: number; liste: ChambreRow[]; prises: number }) => {
   const queryClient = useQueryClient();
   const saved = {
     nom: chambre.nom,
     couchage: chambre.couchage,
     places: chambre.places ? String(chambre.places) : "",
-    prix: chambre.prix_cents != null ? (chambre.prix_cents / 100).toFixed(2).replace(".", ",").replace(",00", "") : "",
+    prix: euros(chambre.prix_cents),
+    prixDuo: euros(chambre.prix_duo_cents),
     description: chambre.description,
     avantages: chambre.avantages,
   };
@@ -700,10 +705,12 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
     e.preventDefault();
     const prix = parsePrix(form.prix);
     if (Number.isNaN(prix)) return setMessage({ tone: "danger", text: "Prix illisible. Écrivez par exemple « 890 » ou « 1 250,50 »." });
+    const prixDuo = parsePrix(form.prixDuo);
+    if (Number.isNaN(prixDuo)) return setMessage({ tone: "danger", text: "Prix Duo illisible. Écrivez par exemple « 1 600 » ou laissez vide." });
     const places = form.places.trim() ? Number(form.places) : null;
     if (places !== null && (!Number.isInteger(places) || places < 1)) return setMessage({ tone: "danger", text: "Nombre de places invalide." });
     if (!form.nom.trim()) return setMessage({ tone: "danger", text: "Le nom est obligatoire." });
-    update({ nom: form.nom.trim(), couchage: form.couchage.trim(), places, prix_cents: prix, description: form.description.trim(), avantages: form.avantages.trim() });
+    update({ nom: form.nom.trim(), couchage: form.couchage.trim(), places, prix_cents: prix, prix_duo_cents: prixDuo, description: form.description.trim(), avantages: form.avantages.trim() });
   };
 
   const photo = async (file: File | undefined) => {
@@ -734,8 +741,9 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
             {chambre.nom}
           </span>
           <span className="ml-3 font-body text-xs text-muted-foreground">{chambre.prix_cents != null ? prixSejour(chambre.prix_cents) : "prix à définir"}</span>
-          <span className={`ml-3 font-body text-xs ${prises > (chambre.places ?? 1) ? "text-destructive" : "text-muted-foreground"}`}>
-            {prises}/{chambre.places ?? 1} réservée{prises > 1 ? "s" : ""}
+          {chambre.prix_duo_cents != null && <span className="ml-3 font-body text-xs text-muted-foreground">Duo {prixSejour(chambre.prix_duo_cents)}</span>}
+          <span className={`ml-3 font-body text-xs ${prises > capaciteChambre(chambre) ? "text-destructive" : "text-muted-foreground"}`}>
+            {prises}/{capaciteChambre(chambre)} place{capaciteChambre(chambre) > 1 ? "s" : ""} prise{capaciteChambre(chambre) > 1 ? "s" : ""}
           </span>
           {dirty && <span className="ml-3 font-body text-xs text-bordeaux">non enregistré</span>}
         </button>
@@ -754,7 +762,7 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
       </div>
       {open && (
         <form onSubmit={save} className="px-4 pb-5 pt-1 space-y-4 border-t border-border">
-          <div className="grid gap-4 md:grid-cols-[2fr_2fr_1fr_1fr] pt-4">
+          <div className="grid gap-4 md:grid-cols-[2fr_2fr_1fr_1fr_1fr] pt-4">
             <Field label="Nom">
               <input value={form.nom} onChange={set("nom")} className={inputClass} />
             </Field>
@@ -767,7 +775,14 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
             <Field label="Prix (€ / pers.)">
               <input inputMode="decimal" value={form.prix} onChange={set("prix")} className={inputClass} />
             </Field>
+            <Field label="Prix Duo (€ / 2 pers.)">
+              <input inputMode="decimal" value={form.prixDuo} onChange={set("prixDuo")} className={inputClass} placeholder="aucun" />
+            </Field>
           </div>
+          <p className="font-body text-xs text-muted-foreground -mt-2">
+            Prix Duo : prix total pour deux personnes qui partagent la chambre (laisser vide s'il n'y a pas d'offre Duo). Une réservation en duo
+            compte pour deux places.
+          </p>
           <label className="flex items-center gap-3 font-body text-sm text-foreground cursor-pointer w-fit">
             <input type="checkbox" checked={chambre.vip} onChange={(e) => update({ vip: e.target.checked }, e.target.checked ? "Rangée en catégorie VIP." : "Retirée de la catégorie VIP.")} className="accent-[hsl(var(--bordeaux))]" />
             Catégorie VIP

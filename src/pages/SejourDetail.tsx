@@ -273,6 +273,13 @@ const CarteChambre = ({ chambre, ambiance }: { chambre: ChambrePublique; ambianc
           <p className={`font-body text-xs ${vip ? "text-[#f5ead6]/65" : "text-muted-foreground"}`}>
             {ok && chambre.prix_cents != null ? "par personne, pour le séjour" : "Tarif communiqué prochainement"}
           </p>
+          {ok && chambre.prix_duo_cents != null && (
+            <p className={`mt-3 inline-flex items-baseline gap-2 font-body text-sm ${vip ? "text-[#f5ead6]/90" : "text-foreground/80"}`}>
+              <span className="text-[10px] tracking-[0.25em] uppercase text-[#c9a44c]">Offre Duo</span>
+              <span className={`font-display text-xl ${vip ? "text-[#f6e3a8]" : "text-foreground"}`}>{prixSejour(chambre.prix_duo_cents)}</span>
+              <span className={`text-xs ${vip ? "text-[#f5ead6]/65" : "text-muted-foreground"}`}>pour deux</span>
+            </p>
+          )}
         </div>
       </div>
     </article>
@@ -312,7 +319,11 @@ const Chambres = ({ sejour }: { sejour: Detail }) => {
             </div>
           </FadeIn>
         )}
-        <p className="mt-10 text-center font-body text-xs text-muted-foreground">Prix par personne pour l'ensemble du séjour. Repas et transport non compris.</p>
+        <p className="mt-10 text-center font-body text-xs text-muted-foreground">
+          Prix par personne pour l'ensemble du séjour
+          {sejour.chambres.some((c) => c.prix_duo_cents != null) && " ; l'offre Duo est le prix total pour deux personnes qui partagent la chambre"}. Repas et
+          transport non compris.
+        </p>
       </div>
     </section>
   );

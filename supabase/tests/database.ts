@@ -32,6 +32,7 @@ export const MIGRATIONS = [
   "20261116000000_formation.sql",
   "20261201000000_sejours.sql",
   "20261202000000_sejours_reservations.sql",
+  "20261203000000_sejours_duo.sql",
 ];
 
 export const startDatabase = async () => {

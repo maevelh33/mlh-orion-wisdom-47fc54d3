@@ -19,6 +19,8 @@ interface ChambreDispo {
   photo_path: string | null;
   prix_cents: number;
   acompte_cents: number;
+  prix_duo_cents: number | null;
+  acompte_duo_cents: number | null;
   places_restantes: number;
 }
 
@@ -56,6 +58,8 @@ const SejourReservation = () => {
   const [params] = useSearchParams();
   const retourPaiement = params.get("paiement") === "ok";
   const [chambreId, setChambreId] = useState<string | null>(null);
+  const [duo, setDuo] = useState(false);
+  const [accompagnant, setAccompagnant] = useState("");
   const [cgv, setCgv] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -76,7 +80,7 @@ const SejourReservation = () => {
     setErreur(null);
     setEnvoi(true);
     try {
-      const { url } = await callApi<{ url: string }>("reservation", { action: "payer", token, chambreId, cgv });
+      const { url } = await callApi<{ url: string }>("reservation", { action: "payer", token, chambreId, cgv, duo, accompagnant: duo ? accompagnant : "" });
       window.location.assign(url);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : String(e));
@@ -99,6 +103,11 @@ const SejourReservation = () => {
 
   const { etat, sejour, chambres, reservation, prenom } = vue.data;
   const choisie = chambres.find((c) => c.id === chambreId);
+  // L'offre Duo n'est possible que si la chambre la propose et qu'il reste deux places.
+  const duoPossible = !!choisie && choisie.prix_duo_cents != null && choisie.places_restantes >= 2;
+  const enDuo = duo && duoPossible;
+  const acompteAPayer = choisie ? (enDuo ? choisie.acompte_duo_cents! : choisie.acompte_cents) : 0;
+  const pret = !!choisie && cgv && (!enDuo || accompagnant.trim().length >= 2);
   const enAttente = retourPaiement && etat === "choisir";
 
   const entete = (
@@ -226,7 +235,10 @@ const SejourReservation = () => {
                 role="radio"
                 aria-checked={actif}
                 disabled={complet}
-                onClick={() => setChambreId(c.id)}
+                onClick={() => {
+                  setChambreId(c.id);
+                  if (c.prix_duo_cents == null || c.places_restantes < 2) setDuo(false);
+                }}
                 className={`text-left flex flex-col overflow-hidden rounded-sm border-2 transition-colors bg-background ${
                   actif ? "border-[#c9a44c] shadow-xl" : "border-border hover:border-[#c9a44c]/50"
                 } ${complet ? "opacity-50 cursor-not-allowed" : ""}`}
@@ -270,6 +282,13 @@ const SejourReservation = () => {
                   <div className="mt-auto pt-3 border-t border-border">
                     <p className="font-display text-2xl text-foreground">{prixSejour(c.prix_cents)}</p>
                     <p className="font-body text-xs text-muted-foreground">par personne · acompte {prixSejour(c.acompte_cents)}</p>
+                    {c.prix_duo_cents != null && (
+                      <p className="mt-2 font-body text-sm text-foreground/80">
+                        <span className="text-[10px] tracking-[0.25em] uppercase text-[#a8853a] mr-2">Offre Duo</span>
+                        {prixSejour(c.prix_duo_cents)} pour deux
+                        {c.places_restantes < 2 && <span className="text-xs text-muted-foreground"> · plus possible</span>}
+                      </p>
+                    )}
                   </div>
                 </div>
               </button>
@@ -280,6 +299,47 @@ const SejourReservation = () => {
 
       {chambres.length > 0 && (
         <div className="max-w-2xl space-y-6">
+          {duoPossible && choisie && (
+            <fieldset className="space-y-4 border border-border rounded-sm p-5">
+              <legend className="px-2 font-body text-xs tracking-[0.3em] uppercase text-[#a8853a]">Formule</legend>
+              <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Formule">
+                {[
+                  { valeur: false, titre: "Seul·e", prix: choisie.prix_cents, detail: "par personne" },
+                  { valeur: true, titre: "En duo", prix: choisie.prix_duo_cents!, detail: "pour deux personnes" },
+                ].map((f) => (
+                  <button
+                    key={f.titre}
+                    type="button"
+                    role="radio"
+                    aria-checked={duo === f.valeur}
+                    onClick={() => setDuo(f.valeur)}
+                    className={`text-left p-4 rounded-sm border-2 transition-colors ${duo === f.valeur ? "border-[#c9a44c]" : "border-border hover:border-[#c9a44c]/50"}`}
+                  >
+                    <span className="flex items-center gap-2 font-body text-sm text-foreground">
+                      {f.valeur ? <Users className="w-4 h-4 text-[#a8853a]" /> : <BedDouble className="w-4 h-4 text-[#a8853a]" />} {f.titre}
+                    </span>
+                    <span className="block mt-1 font-display text-xl text-foreground">{prixSejour(f.prix)}</span>
+                    <span className="block font-body text-xs text-muted-foreground">{f.detail}</span>
+                  </button>
+                ))}
+              </div>
+              {duo && (
+                <label className="block">
+                  <span className="block font-body text-xs tracking-[0.2em] uppercase text-muted-foreground mb-2">Personne qui vous accompagne</span>
+                  <input
+                    value={accompagnant}
+                    onChange={(e) => setAccompagnant(e.target.value)}
+                    maxLength={120}
+                    placeholder="Prénom et nom"
+                    className="w-full border border-border bg-background px-4 py-3 font-body text-sm text-foreground focus:outline-none focus:border-[#c9a44c]"
+                  />
+                  <span className="block mt-2 font-body text-xs text-muted-foreground">
+                    Je prendrai contact avec cette personne avant le séjour, pour faire connaissance.
+                  </span>
+                </label>
+              )}
+            </fieldset>
+          )}
           <Conditions pourcent={sejour.acompte_pourcent} />
           <label className="flex items-start gap-3 cursor-pointer font-body text-sm text-muted-foreground">
             <input type="checkbox" checked={cgv} onChange={(e) => setCgv(e.target.checked)} className="mt-1 accent-[hsl(var(--bordeaux))]" />
@@ -292,8 +352,8 @@ const SejourReservation = () => {
             </span>
           </label>
           {erreur && <Notice tone="danger">{erreur}</Notice>}
-          <BoutonDore onClick={payer} disabled={!choisie || !cgv || envoi}>
-            {envoi ? "Redirection…" : choisie ? `Payer l'acompte · ${prixSejour(choisie.acompte_cents)}` : "Choisissez une chambre"}
+          <BoutonDore onClick={payer} disabled={!pret || envoi}>
+            {envoi ? "Redirection…" : choisie ? `Payer l'acompte · ${prixSejour(acompteAPayer)}` : "Choisissez une chambre"}
           </BoutonDore>
           <p className="flex items-center gap-2 font-body text-xs text-muted-foreground">
             <Lock className="w-3.5 h-3.5" /> Paiement sécurisé par Stripe

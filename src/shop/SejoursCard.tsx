@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Moon } from "lucide-react";
 import FadeIn from "@/components/FadeIn";
-import { prixSejour, type ReservationRow } from "@/lib/sejours";
+import { chambreReservee, prixSejour, type ReservationRow } from "@/lib/sejours";
 import { supabase } from "@/lib/supabase";
 import { useSejoursListe } from "./useSejours";
 
@@ -40,7 +40,7 @@ const SejoursCard = ({ userId }: { userId: string | undefined }) => {
                 <p className="font-display text-2xl text-foreground leading-tight">{sejours.find((s) => s.id === r.sejour_id)?.titre ?? "Séjour Orion"}</p>
                 <p className="font-body text-sm text-muted-foreground mt-1">
                   {libelle[r.statut]}
-                  {r.chambre_nom && ` · ${r.chambre_nom}`}
+                  {r.chambre_nom && ` · ${chambreReservee(r)}`}
                   {r.prix_cents != null && r.statut !== "invitee" && ` · ${prixSejour(r.montant_paye_cents)} réglés sur ${prixSejour(r.prix_cents)}`}
                 </p>
               </div>

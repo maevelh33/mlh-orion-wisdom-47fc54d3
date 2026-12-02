@@ -1,6 +1,7 @@
 // POST /api/reservation : page personnelle de réservation d'un Séjour Orion (lien envoyé après l'appel).
 //   { action: "voir", token }                 → séjour, chambres disponibles ou état de la réservation
-//   { action: "payer", token, chambreId?, cgv } → session Stripe pour l'acompte (avec la chambre) ou le solde
+//   { action: "payer", token, chambreId?, duo?, accompagnant?, cgv }
+//        → session Stripe pour l'acompte (avec la chambre, seul·e ou en duo) ou le solde
 import type { Config } from "@netlify/functions";
 import { getStripe, getSupabaseAdmin } from "../lib/clients";
 import { describeConfigError, requestSiteUrl } from "../lib/env";
@@ -22,7 +23,8 @@ export default async (req: Request) => {
     if (body.action === "payer") {
       if (body.cgv !== true) return fail("Merci d'accepter les conditions générales de vente.");
       const chambreId = typeof body.chambreId === "string" ? body.chambreId : null;
-      return json(await payerReservation(db, getStripe(), token, chambreId, requestSiteUrl(req)));
+      const choix = { duo: body.duo === true, accompagnant: typeof body.accompagnant === "string" ? body.accompagnant : "" };
+      return json(await payerReservation(db, getStripe(), token, chambreId, requestSiteUrl(req), choix));
     }
     return fail("Action inconnue");
   } catch (error) {

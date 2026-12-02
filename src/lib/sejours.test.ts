@@ -45,6 +45,20 @@ describe("réservation", () => {
     expect([...prises]).toEqual([["a", 2]]);
   });
 
+  it("offre Duo : deux places prises, capacité par défaut de deux", async () => {
+    const { capaciteChambre, chambreReservee, placesPrises } = await import("./sejours");
+    const prises = placesPrises([
+      { chambre_id: "a", statut: "acompte", duo: true },
+      { chambre_id: "a", statut: "payee" },
+    ]);
+    expect(prises.get("a")).toBe(3);
+    expect(capaciteChambre({ places: null, prix_duo_cents: null })).toBe(1);
+    expect(capaciteChambre({ places: null, prix_duo_cents: 160000 })).toBe(2);
+    expect(capaciteChambre({ places: 4, prix_duo_cents: 160000 })).toBe(4);
+    expect(chambreReservee({ chambre_nom: "Suite", duo: true, accompagnant: "Léo Martin" })).toBe("Suite · Duo avec Léo Martin");
+    expect(chambreReservee({ chambre_nom: "Suite", duo: false })).toBe("Suite");
+  });
+
   it("règle d'annulation par paliers", async () => {
     const { remboursementAnnulation } = await import("./sejours");
     const r = { acompte_cents: 30000, montant_paye_cents: 100000, acompte_rembourse_cents: 0, solde_rembourse_cents: 0 };

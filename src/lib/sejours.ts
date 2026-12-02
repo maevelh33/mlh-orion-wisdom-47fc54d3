@@ -34,6 +34,8 @@ export interface ChambrePublique {
   couchage: string | null;
   avantages: string | null;
   prix_cents: number | null;
+  /** Prix total pour deux personnes (offre Duo), ou null si la chambre n'en propose pas. */
+  prix_duo_cents: number | null;
   places: number | null;
 }
 
@@ -92,6 +94,7 @@ export interface ChambreRow {
   couchage: string;
   avantages: string;
   prix_cents: number | null;
+  prix_duo_cents: number | null;
   places: number | null;
   photo_path: string | null;
   confirmee: boolean;
@@ -216,6 +219,8 @@ export interface ReservationRow {
   chambre_id: string | null;
   chambre_nom: string | null;
   prix_cents: number | null;
+  duo: boolean;
+  accompagnant: string | null;
   acompte_cents: number | null;
   montant_paye_cents: number;
   acompte_rembourse_cents: number;
@@ -237,12 +242,19 @@ export const VALIDITE_INVITATION_HEURES = 72;
 export const acompteDe = (prixCents: number, pourcent: number) => Math.min(prixCents, Math.round((prixCents * pourcent) / 100 / 100) * 100);
 
 /** Places déjà prises par chambre (réservations avec acompte ou réglées). */
-export const placesPrises = (reservations: Pick<ReservationRow, "chambre_id" | "statut">[]) => {
+export const placesPrises = (reservations: (Pick<ReservationRow, "chambre_id" | "statut"> & { duo?: boolean })[]) => {
   const prises = new Map<string, number>();
   for (const r of reservations)
-    if (r.chambre_id && (r.statut === "acompte" || r.statut === "payee")) prises.set(r.chambre_id, (prises.get(r.chambre_id) ?? 0) + 1);
+    if (r.chambre_id && (r.statut === "acompte" || r.statut === "payee")) prises.set(r.chambre_id, (prises.get(r.chambre_id) ?? 0) + (r.duo ? 2 : 1));
   return prises;
 };
+
+/** Places d'une chambre. Sans nombre renseigné : une place, ou deux si elle propose l'offre Duo. */
+export const capaciteChambre = (c: { places: number | null; prix_duo_cents: number | null }) => c.places ?? (c.prix_duo_cents != null ? 2 : 1);
+
+/** Libellé de la chambre réservée, avec la mention Duo. */
+export const chambreReservee = (r: { chambre_nom: string | null; duo?: boolean; accompagnant?: string | null }) =>
+  r.chambre_nom ? `${r.chambre_nom}${r.duo ? ` · Duo${r.accompagnant ? ` avec ${r.accompagnant}` : ""}` : ""}` : null;
 
 /**
  * Règle d'annulation par le participant (reprise dans les CGV). Pour la changer,
