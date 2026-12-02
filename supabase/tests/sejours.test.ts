@@ -132,3 +132,42 @@ describe("réservations de séjour", () => {
     await expect(db.query("update public.sejours set acompte_pourcent = 0 where id = 'chalet'")).rejects.toThrow(/check/);
   });
 });
+
+describe("espace personnel : mes séjours", () => {
+  type Mes = {
+    reservations: { statut: string; token: string | null; paye_cents: number; sejour: { titre: string; confirme: boolean; whatsapp: string | null } }[];
+    appels: Record<string, unknown>[];
+  };
+  const mes = async (uid: string | null) => ((await asUser<{ m: Mes }>(uid, "select public.mes_sejours() as m"))[0]).m;
+
+  it("montre ses réservations et ses appels, jamais le suivi privé ni le groupe avant confirmation", async () => {
+    const LOU = "00000000-0000-0000-0000-0000000000e1";
+    await db.query(`insert into auth.users (id, email) values ($1, 'lou@example.com')`, [LOU]);
+    await db.query("update public.sejours set participants_min = 3, whatsapp_url = 'https://chat.whatsapp.com/groupe' where id = 'chalet'");
+    await db.query(
+      `insert into public.appel_demandes (sejour_id, prenom, nom, email, telephone, statut, notes, appel_le) values
+        ('chalet', 'Lou', 'L', 'LOU@example.com', '0600000002', 'non_retenu', 'note privée', now() - interval '1 day'),
+        ('lyon', 'Lou', 'L', 'lou@example.com', '0600000002', 'a_appeler', '', now() + interval '2 days')`,
+    );
+    await db.query(
+      `insert into public.sejour_reservations (sejour_id, email, prenom, nom, token, expire_le, statut, duo, montant_paye_cents)
+        values ('chalet', 'lou@example.com', 'Lou', 'L', 'tok-lou-00000000000000000000', now(), 'acompte', false, 20700)`,
+    );
+
+    const avant = await mes(LOU);
+    expect(avant.reservations).toHaveLength(1);
+    expect(avant.reservations[0]).toMatchObject({ statut: "acompte", paye_cents: 20700, sejour: { titre: "Séjour dans un Chalet", confirme: false, whatsapp: null } });
+    expect(avant.appels).toEqual([expect.objectContaining({ sejour_id: "lyon", etat: "prevu" })]);
+    expect(JSON.stringify(avant)).not.toMatch(/non_retenu|note privée|0600000002/);
+
+    // Un duo de plus : 3 inscrits, le séjour est confirmé et le groupe apparaît.
+    await db.query(
+      `insert into public.sejour_reservations (sejour_id, email, prenom, nom, token, expire_le, statut, duo)
+        values ('chalet', 'duo@example.com', 'D', 'D', 'tok-duo-00000000000000000000', now(), 'payee', true)`,
+    );
+    expect((await mes(LOU)).reservations[0].sejour).toMatchObject({ confirme: true, whatsapp: "https://chat.whatsapp.com/groupe" });
+
+    expect(await mes(CLIENT)).toEqual({ reservations: [], appels: [] });
+    expect(await mes(null)).toEqual({ reservations: [], appels: [] });
+  });
+});

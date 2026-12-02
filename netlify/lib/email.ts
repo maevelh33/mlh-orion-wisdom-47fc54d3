@@ -346,6 +346,7 @@ export const sejourAcompteEmail = (r: ReservationResume, site: string): Email =>
       p(`J'ai bien reçu votre acompte de <strong style="color:${C.ink}">${esc(r.acompte ?? "")}</strong> : votre place pour le ${esc(minuscule(r.sejourTitre))} est réservée${r.chambre ? `, en <strong style="color:${C.ink}">${esc(r.chambre)}</strong>` : ""}.`),
       p(`Il restera un solde de <strong style="color:${C.ink}">${esc(r.solde ?? "")}</strong>, à régler depuis votre page de réservation. Je vous enverrai un rappel le moment venu.`),
       `<p style="margin:24px 0">${button(r.lien, "Ma réservation")}</p>`,
+      p(`Vous retrouvez aussi tout votre séjour (paiements, confirmation, groupe des participants) dans <a href="${site}/compte" style="color:${C.bordeaux}">votre espace</a>, en vous connectant avec cette adresse e-mail.`),
       p("Je me réjouis de vous accueillir."),
     ].join(""),
     site,
