@@ -66,7 +66,7 @@ export const appelDecouverte = {
 export const questions = [
   {
     q: "Faut-il être cultivé pour venir ?",
-    r: "Non. Aucun prérequis : il suffit d'être curieux. On ne vient pas pour réciter, mais pour échanger. Les lectures sont envoyées avant le séjour, et chacun apporte ce qu'il est.",
+    r: "Non. Aucun prérequis : il suffit d'être curieux. On ne vient pas pour réciter, mais pour échanger.",
   },
   {
     q: "Je ne connais personne : vais-je trouver ma place ?",
