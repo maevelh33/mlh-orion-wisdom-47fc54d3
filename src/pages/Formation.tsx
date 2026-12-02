@@ -49,7 +49,10 @@ const Formation = () => {
         <FadeIn>
           <Eyebrow>Formation</Eyebrow>
           <Title>{formation.title}</Title>
-          <p className="font-body text-lg leading-relaxed text-muted-foreground mb-10 max-w-2xl">{formation.tagline}</p>
+          <p className="font-body text-lg leading-relaxed text-muted-foreground mb-5 max-w-2xl">{formation.tagline}</p>
+          <p className="inline-flex items-center gap-2 mb-10 px-3 py-1.5 border border-bordeaux/30 rounded-sm font-body text-xs tracking-[0.2em] uppercase text-bordeaux">
+            Niveau : {formation.niveau.toLowerCase()}
+          </p>
 
           <div className="max-w-2xl mb-12">
             <Trailer youtubeId={formation.trailerYoutubeId} title={`Bande-annonce — ${formation.title}`} />

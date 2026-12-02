@@ -1,7 +1,11 @@
-import { Youtube, Instagram, BookOpen, Calendar, Heart, Sparkles } from "lucide-react";
+import { Youtube, Instagram, BookOpen, Calendar, Heart, Sparkles, GraduationCap, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import FadeIn from "@/components/FadeIn";
+import Trailer from "@/components/Trailer";
 import TikTok from "@/components/icons/TikTok";
+import { formation } from "@/data/formation";
+import { formatPrice } from "@/lib/shop";
+import { useCourse } from "@/shop/useCourse";
 
 const externalLinks = [
   { icon: Youtube, label: "YouTube", desc: "Philosophie, psychologie, littérature", href: "https://www.youtube.com/@mlhorion", external: true },
@@ -11,6 +15,7 @@ const externalLinks = [
 ];
 
 const ServicesSection = () => {
+  const { course } = useCourse();
   return (
     <section id="services" className="py-24 md:py-32 bg-background">
       <div className="max-w-4xl mx-auto px-6">
@@ -58,29 +63,59 @@ const ServicesSection = () => {
           </div>
         </FadeIn>
 
-        {/* Livres — featured card */}
-        <div className="grid md:grid-cols-2 gap-6 mb-6">
-          <FadeIn delay={0.15}>
-            <Link
-              to="/livres"
-              className="block h-full p-7 bg-card border border-border rounded hover:border-bordeaux/40 transition-colors group"
-            >
-              <BookOpen className="w-5 h-5 text-muted-foreground group-hover:text-bordeaux transition-colors mb-4" />
+        {/* Formation — mise en avant */}
+        <FadeIn delay={0.15}>
+          <div className="mb-6 bg-cream border border-border rounded overflow-hidden grid md:grid-cols-[1.1fr_1fr]">
+            <div className="p-5 md:p-6 md:pr-0 flex items-center">
+              <div className="w-full">
+                <Trailer youtubeId={formation.trailerYoutubeId} title={`Bande-annonce — ${formation.title}`} />
+              </div>
+            </div>
+            <div className="p-7 md:p-9">
+              <p className="inline-flex items-center gap-2 font-body text-[10px] tracking-[0.3em] uppercase text-bordeaux mb-3">
+                <GraduationCap className="w-4 h-4" /> Formation en ligne
+              </p>
+              <h3 className="font-display text-2xl md:text-3xl font-light text-foreground mb-2">{formation.title}</h3>
+              <p className="font-body text-sm text-muted-foreground leading-relaxed mb-4">{formation.tagline}</p>
+              <p className="inline-block mb-5 px-2.5 py-1 border border-bordeaux/30 rounded-sm font-body text-[10px] tracking-[0.2em] uppercase text-bordeaux">
+                {formation.niveau}
+              </p>
+              <ul className="space-y-2 mb-6">
+                {formation.benefits.map((b) => (
+                  <li key={b.text} className="flex items-start gap-2.5 font-body text-sm text-foreground leading-snug">
+                    <b.icon className="w-4 h-4 text-bordeaux mt-0.5 shrink-0" />
+                    {b.text}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <Link
+                  to="/formation"
+                  className="group inline-flex items-center gap-2 font-body text-xs tracking-[0.2em] uppercase px-6 py-3 bg-bordeaux text-primary-foreground hover:bg-bordeaux/90 active:scale-[0.97] transition-all"
+                >
+                  Découvrir la formation <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+                <p className="font-body text-sm text-muted-foreground">
+                  <span className="font-display text-xl text-foreground">{formatPrice(course?.price_cents ?? 22500)}</span> · accès à vie
+                </p>
+              </div>
+            </div>
+          </div>
+        </FadeIn>
+
+        {/* Livres */}
+        <FadeIn delay={0.2}>
+          <Link
+            to="/livres"
+            className="mb-6 flex items-center gap-5 p-7 bg-card border border-border rounded hover:border-bordeaux/40 transition-colors group"
+          >
+            <BookOpen className="w-5 h-5 shrink-0 text-muted-foreground group-hover:text-bordeaux transition-colors" />
+            <div>
               <h3 className="font-display text-xl font-medium text-foreground mb-1">Livres</h3>
               <p className="font-body text-sm text-muted-foreground">Découvrir mes ouvrages et essais</p>
-            </Link>
-          </FadeIn>
-          <FadeIn delay={0.2}>
-            <Link
-              to="/formation"
-              className="block h-full p-7 bg-card border border-border rounded hover:border-bordeaux/40 transition-colors group"
-            >
-              <Sparkles className="w-5 h-5 text-muted-foreground group-hover:text-bordeaux transition-colors mb-4" />
-              <h3 className="font-display text-xl font-medium text-foreground mb-1">Formation</h3>
-              <p className="font-body text-sm text-muted-foreground">Écrire un livre de A à Z</p>
-            </Link>
-          </FadeIn>
-        </div>
+            </div>
+          </Link>
+        </FadeIn>
 
         {/* Other links */}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
