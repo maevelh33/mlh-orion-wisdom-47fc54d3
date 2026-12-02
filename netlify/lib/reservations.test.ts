@@ -20,7 +20,6 @@ const base: ReservationRow = {
   chambre_nom: null,
   prix_cents: null,
   duo: false,
-  accompagnant: null,
   acompte_cents: null,
   montant_paye_cents: 0,
   acompte_rembourse_cents: 0,
@@ -124,19 +123,19 @@ describe("réservation de séjour", () => {
 });
 
 describe("offre Duo", () => {
-  it("le paiement en duo garde le prix pour deux et la personne qui accompagne", async () => {
+  it("le paiement en duo garde le prix pour deux", async () => {
     const p = buildSejourCheckoutParams({
       reservation: base,
       sejourTitre: "Séjour dans un Chalet",
       part: "acompte",
       chambre: { id: "suite", nom: "Suite" },
-      duo: { accompagnant: "Léo Martin" },
+      duo: true,
       montant: 48000,
       prix: 160000,
       acompte: 48000,
       site: "https://mlhorion.com",
     });
-    expect(p.metadata).toMatchObject({ duo: "1", accompagnant: "Léo Martin", prix_cents: "160000" });
+    expect(p.metadata).toMatchObject({ duo: "1", prix_cents: "160000" });
     expect(p.line_items![0].price_data!.product_data!.description).toContain("pour deux personnes");
 
     const { d, state } = deps(base);
@@ -153,6 +152,6 @@ describe("offre Duo", () => {
       },
     } as unknown as Stripe.Event;
     await handleSejourSession(event, d);
-    expect(state.row).toMatchObject({ statut: "acompte", duo: true, accompagnant: "Léo Martin", prix_cents: 160000, montant_paye_cents: 48000 });
+    expect(state.row).toMatchObject({ statut: "acompte", duo: true, prix_cents: 160000, montant_paye_cents: 48000 });
   });
 });

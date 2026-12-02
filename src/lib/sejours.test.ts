@@ -55,7 +55,7 @@ describe("réservation", () => {
     expect(capaciteChambre({ places: null, prix_duo_cents: null })).toBe(1);
     expect(capaciteChambre({ places: null, prix_duo_cents: 160000 })).toBe(2);
     expect(capaciteChambre({ places: 4, prix_duo_cents: 160000 })).toBe(4);
-    expect(chambreReservee({ chambre_nom: "Suite", duo: true, accompagnant: "Léo Martin" })).toBe("Suite · Duo avec Léo Martin");
+    expect(chambreReservee({ chambre_nom: "Suite", duo: true })).toBe("Suite · Duo");
     expect(chambreReservee({ chambre_nom: "Suite", duo: false })).toBe("Suite");
   });
 

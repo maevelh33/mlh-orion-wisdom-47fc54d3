@@ -4,15 +4,14 @@
 --
 -- Une chambre peut avoir, en plus de son prix par personne, un prix Duo : le prix total
 -- pour deux personnes qui la partagent (couple, ami·e…). La personne retenue après l'appel
--- choisit alors « Seul·e » ou « En duo » et indique le nom de la personne qui l'accompagne.
+-- choisit alors « Seul·e » ou « En duo ».
 -- Une réservation en duo compte pour deux places de la chambre.
 
 alter table public.sejour_chambres
   add column prix_duo_cents integer check (prix_duo_cents >= 0);   -- prix total pour deux personnes
 
 alter table public.sejour_reservations
-  add column duo          boolean not null default false,
-  add column accompagnant text;                                     -- nom de la personne qui accompagne (duo)
+  add column duo boolean not null default false;   -- réservation en duo (deux places)
 
 -- Le prix Duo est flouté (null) tant que la chambre n'est pas confirmée, comme les autres champs.
 create or replace function public.sejour_detail(sejour text)

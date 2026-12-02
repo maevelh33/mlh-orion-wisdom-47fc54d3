@@ -140,7 +140,7 @@ export const buildSejourCheckoutParams = (opts: {
   sejourTitre: string;
   part: "acompte" | "solde";
   chambre: { id: string; nom: string };
-  duo?: { accompagnant: string } | null;
+  duo?: boolean;
   montant: number;
   prix: number;
   acompte: number;
@@ -155,7 +155,7 @@ export const buildSejourCheckoutParams = (opts: {
     chambre_nom: chambre.nom.slice(0, 200),
     prix_cents: String(prix),
     acompte_cents: String(acompte),
-    ...(duo ? { duo: "1", accompagnant: duo.accompagnant.slice(0, 200) } : {}),
+    ...(duo ? { duo: "1" } : {}),
   };
   return {
     mode: "payment",
@@ -169,7 +169,7 @@ export const buildSejourCheckoutParams = (opts: {
           product_data: {
             name: `${part === "acompte" ? "Acompte" : "Solde"} — ${sejourTitre}`,
             description: duo
-              ? `${chambre.nom} · Duo avec ${duo.accompagnant} · prix total ${prixSejour(prix)} pour deux personnes`
+              ? `${chambre.nom} · Duo · prix total ${prixSejour(prix)} pour deux personnes`
               : `${chambre.nom} · prix total ${prixSejour(prix)} par personne`,
           },
         },
@@ -197,7 +197,7 @@ export const payerReservation = async (
   token: string,
   chambreId: string | null,
   site: string,
-  choix: { duo?: boolean; accompagnant?: string } = {},
+  duo = false,
 ) => {
   const r = await reservationParToken(db, token);
   const sejour = await sejourDe(db, r.sejour_id);
@@ -208,15 +208,11 @@ export const payerReservation = async (
     const chambre = (await chambresDisponibles(db, sejour)).find((c) => c.id === chambreId);
     if (!chambre) throw new ReservationRefusee("Choisissez une chambre.");
     if (chambre.places_restantes < 1) throw new ReservationRefusee("Cette chambre vient d'être réservée. Choisissez-en une autre.", 409);
-    let duo: { accompagnant: string } | null = null;
     let prix = chambre.prix_cents;
     let acompte = chambre.acompte_cents;
-    if (choix.duo) {
-      const accompagnant = (choix.accompagnant ?? "").trim().replace(/\s+/g, " ");
+    if (duo) {
       if (chambre.prix_duo_cents == null || chambre.acompte_duo_cents == null) throw new ReservationRefusee("Cette chambre ne propose pas l'offre Duo.");
       if (chambre.places_restantes < 2) throw new ReservationRefusee("Il ne reste qu'une place dans cette chambre : l'offre Duo n'est plus possible.", 409);
-      if (accompagnant.length < 2 || accompagnant.length > 120) throw new ReservationRefusee("Indiquez le prénom et le nom de la personne qui vous accompagne.");
-      duo = { accompagnant };
       prix = chambre.prix_duo_cents;
       acompte = chambre.acompte_duo_cents;
     }
@@ -229,7 +225,7 @@ export const payerReservation = async (
     const solde = (r.prix_cents ?? 0) - r.montant_paye_cents;
     if (solde <= 0 || !r.chambre_id) throw new ReservationRefusee("Il n'y a plus rien à régler.");
     const session = await stripe.checkout.sessions.create(
-      buildSejourCheckoutParams({ reservation: r, sejourTitre: sejour.titre, part: "solde", chambre: { id: r.chambre_id, nom: r.chambre_nom ?? "" }, duo: r.duo ? { accompagnant: r.accompagnant ?? "" } : null, montant: solde, prix: r.prix_cents!, acompte: r.acompte_cents ?? 0, site }),
+      buildSejourCheckoutParams({ reservation: r, sejourTitre: sejour.titre, part: "solde", chambre: { id: r.chambre_id, nom: r.chambre_nom ?? "" }, duo: r.duo, montant: solde, prix: r.prix_cents!, acompte: r.acompte_cents ?? 0, site }),
     );
     return { url: session.url! };
   }
@@ -342,7 +338,6 @@ export const handleSejourSession = async (event: Stripe.Event, deps: SejourDeps)
           chambre_id: m.chambre_id,
           chambre_nom: m.chambre_nom,
           duo: m.duo === "1",
-          accompagnant: m.duo === "1" ? (m.accompagnant ?? null) : null,
           prix_cents: Number(m.prix_cents),
           acompte_cents: Number(m.acompte_cents),
           montant_paye_cents: r.montant_paye_cents + montant,

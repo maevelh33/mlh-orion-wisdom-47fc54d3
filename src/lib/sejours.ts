@@ -220,7 +220,6 @@ export interface ReservationRow {
   chambre_nom: string | null;
   prix_cents: number | null;
   duo: boolean;
-  accompagnant: string | null;
   acompte_cents: number | null;
   montant_paye_cents: number;
   acompte_rembourse_cents: number;
@@ -253,8 +252,7 @@ export const placesPrises = (reservations: (Pick<ReservationRow, "chambre_id" | 
 export const capaciteChambre = (c: { places: number | null; prix_duo_cents: number | null }) => c.places ?? (c.prix_duo_cents != null ? 2 : 1);
 
 /** Libellé de la chambre réservée, avec la mention Duo. */
-export const chambreReservee = (r: { chambre_nom: string | null; duo?: boolean; accompagnant?: string | null }) =>
-  r.chambre_nom ? `${r.chambre_nom}${r.duo ? ` · Duo${r.accompagnant ? ` avec ${r.accompagnant}` : ""}` : ""}` : null;
+export const chambreReservee = (r: { chambre_nom: string | null; duo?: boolean }) => (r.chambre_nom ? `${r.chambre_nom}${r.duo ? " · Duo" : ""}` : null);
 
 /**
  * Règle d'annulation par le participant (reprise dans les CGV). Pour la changer,

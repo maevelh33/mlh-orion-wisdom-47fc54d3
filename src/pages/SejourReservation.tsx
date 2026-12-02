@@ -59,7 +59,6 @@ const SejourReservation = () => {
   const retourPaiement = params.get("paiement") === "ok";
   const [chambreId, setChambreId] = useState<string | null>(null);
   const [duo, setDuo] = useState(false);
-  const [accompagnant, setAccompagnant] = useState("");
   const [cgv, setCgv] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -80,7 +79,7 @@ const SejourReservation = () => {
     setErreur(null);
     setEnvoi(true);
     try {
-      const { url } = await callApi<{ url: string }>("reservation", { action: "payer", token, chambreId, cgv, duo, accompagnant: duo ? accompagnant : "" });
+      const { url } = await callApi<{ url: string }>("reservation", { action: "payer", token, chambreId, cgv, duo });
       window.location.assign(url);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : String(e));
@@ -107,7 +106,7 @@ const SejourReservation = () => {
   const duoPossible = !!choisie && choisie.prix_duo_cents != null && choisie.places_restantes >= 2;
   const enDuo = duo && duoPossible;
   const acompteAPayer = choisie ? (enDuo ? choisie.acompte_duo_cents! : choisie.acompte_cents) : 0;
-  const pret = !!choisie && cgv && (!enDuo || accompagnant.trim().length >= 2);
+  const pret = !!choisie && cgv;
   const enAttente = retourPaiement && etat === "choisir";
 
   const entete = (
@@ -323,21 +322,6 @@ const SejourReservation = () => {
                   </button>
                 ))}
               </div>
-              {duo && (
-                <label className="block">
-                  <span className="block font-body text-xs tracking-[0.2em] uppercase text-muted-foreground mb-2">Personne qui vous accompagne</span>
-                  <input
-                    value={accompagnant}
-                    onChange={(e) => setAccompagnant(e.target.value)}
-                    maxLength={120}
-                    placeholder="Prénom et nom"
-                    className="w-full border border-border bg-background px-4 py-3 font-body text-sm text-foreground focus:outline-none focus:border-[#c9a44c]"
-                  />
-                  <span className="block mt-2 font-body text-xs text-muted-foreground">
-                    Je prendrai contact avec cette personne avant le séjour, pour faire connaissance.
-                  </span>
-                </label>
-              )}
             </fieldset>
           )}
           <Conditions pourcent={sejour.acompte_pourcent} />
