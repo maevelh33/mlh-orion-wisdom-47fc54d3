@@ -4,10 +4,6 @@
 // tant que la base de données n'est pas joignable.
 import { ANNULATION, type SejourCarte } from "@/lib/sejours";
 
-/** Formulaire Google « liste prioritaire » (bouton du haut et de la fin de page). */
-export const LISTE_PRIORITAIRE_URL =
-  "https://docs.google.com/forms/d/1vjUoZ9i-QixiClRw4Upn1-vR735kipqAjzWgc26OKSs/viewform";
-
 export const signature = "Séjours, rencontres et conversations dans des lieux d'exception";
 
 const carte = (id: string, titre: string, sous_titre: string, resume: string, ambiance: string[], statut: SejourCarte["statut"] = "envisage"): SejourCarte => ({
@@ -58,7 +54,7 @@ export const inclus = [
   "Le carnet du séjour et le groupe privé avant le départ",
 ];
 
-export const nonInclus = ["Les repas (cuisine équipée, courses communes possibles)", "Le transport jusqu'au lieu"];
+export const nonInclus = ["Les repas : on cuisine souvent ensemble, chacun avec ses courses", "Le transport jusqu'au lieu"];
 
 /** Texte affiché avant la réservation de l'appel, sur la page de chaque séjour. */
 export const appelDecouverte = {
@@ -70,7 +66,7 @@ export const appelDecouverte = {
 export const questions = [
   {
     q: "Faut-il être cultivé pour venir ?",
-    r: "Non. Aucun prérequis : il suffit d'être curieux. On ne vient pas pour réciter, mais pour échanger. Les lectures sont envoyées avant le séjour, et chacun apporte ce qu'il est.",
+    r: "Non. Aucun prérequis : il suffit d'être curieux. On ne vient pas pour réciter, mais pour échanger.",
   },
   {
     q: "Je ne connais personne : vais-je trouver ma place ?",
@@ -98,6 +94,6 @@ export const questions = [
   },
   {
     q: "Et les repas ?",
-    r: "Ils ne sont pas compris, pour garder des prix accessibles. Les lieux ont une cuisine équipée : on cuisine souvent ensemble, et c'est l'un des meilleurs moments.",
+    r: "Ils ne sont pas compris, pour garder des prix accessibles. Les lieux ont une cuisine équipée : on cuisine souvent ensemble, chacun avec ses courses, et c'est l'un des meilleurs moments.",
   },
 ];

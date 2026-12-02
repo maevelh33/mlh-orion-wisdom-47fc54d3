@@ -4,6 +4,8 @@ import { BookText, FileText, GraduationCap, LineChart, Video } from "lucide-reac
 export const formation = {
   title: "Écrire un livre de A à Z",
   tagline: "De l'idée initiale au manuscrit prêt à être publié.",
+  /** Public visé, affiché sur la page et dans les services. */
+  niveau: "Débutants à intermédiaires",
   /** Bande-annonce sur YouTube (https://youtu.be/erdaMI8-zkg). */
   trailerYoutubeId: "erdaMI8-zkg",
   benefits: [
