@@ -43,7 +43,7 @@ export const etapes = [
   { titre: "Choisissez votre séjour", texte: "Découvrez le lieu, les chambres, les tarifs et le programme sur la page du séjour." },
   { titre: "Un appel découverte", texte: "15 minutes, entièrement gratuit, pour répondre à toutes vos questions et vérifier ensemble que le séjour vous ressemble." },
   { titre: "Vous réservez votre place", texte: "Vous recevez un lien personnel pour choisir votre chambre et régler un acompte. Si le séjour n'a pas lieu, tout est remboursé." },
-  { titre: "On se retrouve", texte: "Groupe privé, lectures pour se préparer, programme… puis quelques jours hors du temps." },
+  { titre: "On se retrouve", texte: "Groupe privé, programme… puis quelques jours hors du temps." },
 ];
 
 export const inclus = [
