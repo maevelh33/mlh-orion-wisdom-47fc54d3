@@ -122,11 +122,11 @@ const Compte = () => {
         </FadeIn>
       )}
 
+      <SejoursCard userId={userId} />
+
       <Library orders={orders.data ?? []} products={products} loading={orders.isLoading} />
 
       <CourseCard userId={userId} />
-
-      <SejoursCard userId={userId} />
 
       <FadeIn className="mb-16">
         <SectionTitle>Mes commandes</SectionTitle>

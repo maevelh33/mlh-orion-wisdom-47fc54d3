@@ -268,6 +268,45 @@ export const bilanInscriptions = (
 export const sejourConfirme = (sejour: Pick<SejourRow, "participants_min" | "annule_le">, inscrits: number) =>
   !sejour.annule_le && (sejour.participants_min == null || inscrits >= sejour.participants_min);
 
+/** Ce que l'espace personnel reçoit (fonction mes_sejours) : rien d'autre que ce que la personne peut voir. */
+export interface MaReservation {
+  id: string;
+  token: string | null;
+  statut: StatutReservation;
+  expire_le: string;
+  chambre: string | null;
+  duo: boolean;
+  prix_cents: number | null;
+  acompte_cents: number | null;
+  paye_cents: number;
+  rembourse_cents: number;
+  acompte_paye_le: string | null;
+  solde_paye_le: string | null;
+  sejour: {
+    id: string;
+    titre: string;
+    sous_titre: string;
+    lieu: string | null;
+    dates: string | null;
+    date_limite_inscription: string | null;
+    participants_min: number | null;
+    annule: boolean;
+    confirme: boolean;
+    whatsapp: string | null;
+  };
+}
+export interface MonAppel {
+  id: string;
+  sejour: string;
+  sejour_id: string | null;
+  appel_le: string | null;
+  etat: "prevu" | "a_planifier";
+}
+export interface MesSejours {
+  reservations: MaReservation[];
+  appels: MonAppel[];
+}
+
 /** Durée de validité du lien personnel envoyé après l'appel. */
 export const VALIDITE_INVITATION_HEURES = 72;
 
