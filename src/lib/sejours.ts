@@ -34,6 +34,8 @@ export interface ChambrePublique {
   couchage: string | null;
   avantages: string | null;
   prix_cents: number | null;
+  /** Prix total pour deux personnes (offre Duo), ou null si la chambre n'en propose pas. */
+  prix_duo_cents: number | null;
   places: number | null;
 }
 
@@ -50,6 +52,8 @@ export interface SejourDetail extends Omit<SejourCarte, "couverture" | "couvertu
   presentation: string;
   lieu: string | null;
   dates: string | null;
+  date_limite_inscription: string | null;
+  participants_min: number | null;
   photos: PhotoPublique[];
   chambres: ChambrePublique[];
   activites: ActivitePublique[];
@@ -73,6 +77,10 @@ export interface SejourRow {
   publie: boolean;
   acompte_pourcent: number;
   date_debut: string | null;
+  date_limite_inscription: string | null;
+  participants_min: number | null;
+  annule_le: string | null;
+  whatsapp_url: string | null;
 }
 export interface PhotoRow {
   id: string;
@@ -92,6 +100,7 @@ export interface ChambreRow {
   couchage: string;
   avantages: string;
   prix_cents: number | null;
+  prix_duo_cents: number | null;
   places: number | null;
   photo_path: string | null;
   confirmee: boolean;
@@ -216,6 +225,7 @@ export interface ReservationRow {
   chambre_id: string | null;
   chambre_nom: string | null;
   prix_cents: number | null;
+  duo: boolean;
   acompte_cents: number | null;
   montant_paye_cents: number;
   acompte_rembourse_cents: number;
@@ -230,6 +240,34 @@ export interface ReservationRow {
   created_at: string;
 }
 
+/** « 15 janvier 2027 », pour une date sans heure (aaaa-mm-jj). */
+export const dateLongue = (jour: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${jour}T12:00:00Z`));
+
+/** Les inscriptions ferment le soir de la date limite (heure de Paris). */
+export const inscriptionsCloses = (dateLimite: string | null, maintenant = new Date()) =>
+  !!dateLimite && maintenant.toLocaleDateString("sv-SE", { timeZone: PARIS }) > dateLimite;
+
+/** Participants inscrits (acompte payé ou tout réglé) ; un duo compte pour deux. */
+export const participantsInscrits = (reservations: (Pick<ReservationRow, "statut"> & { duo?: boolean })[]) =>
+  reservations.reduce((n, r) => n + (r.statut === "acompte" || r.statut === "payee" ? (r.duo ? 2 : 1) : 0), 0);
+
+/** Bilan des inscriptions d'un séjour, pour l'administration. */
+export const bilanInscriptions = (
+  sejour: Pick<SejourRow, "date_limite_inscription" | "participants_min" | "annule_le">,
+  reservations: (Pick<ReservationRow, "statut"> & { duo?: boolean })[],
+  maintenant = new Date(),
+) => {
+  const inscrits = participantsInscrits(reservations);
+  const closes = inscriptionsCloses(sejour.date_limite_inscription, maintenant);
+  const atteint = sejour.participants_min == null || inscrits >= sejour.participants_min;
+  return { inscrits, closes, atteint, aAnnuler: !sejour.annule_le && closes && !atteint };
+};
+
+/** Séjour confirmé : pas annulé, et minimum de participants atteint (ou pas de minimum). */
+export const sejourConfirme = (sejour: Pick<SejourRow, "participants_min" | "annule_le">, inscrits: number) =>
+  !sejour.annule_le && (sejour.participants_min == null || inscrits >= sejour.participants_min);
+
 /** Durée de validité du lien personnel envoyé après l'appel. */
 export const VALIDITE_INVITATION_HEURES = 72;
 
@@ -237,12 +275,18 @@ export const VALIDITE_INVITATION_HEURES = 72;
 export const acompteDe = (prixCents: number, pourcent: number) => Math.min(prixCents, Math.round((prixCents * pourcent) / 100 / 100) * 100);
 
 /** Places déjà prises par chambre (réservations avec acompte ou réglées). */
-export const placesPrises = (reservations: Pick<ReservationRow, "chambre_id" | "statut">[]) => {
+export const placesPrises = (reservations: (Pick<ReservationRow, "chambre_id" | "statut"> & { duo?: boolean })[]) => {
   const prises = new Map<string, number>();
   for (const r of reservations)
-    if (r.chambre_id && (r.statut === "acompte" || r.statut === "payee")) prises.set(r.chambre_id, (prises.get(r.chambre_id) ?? 0) + 1);
+    if (r.chambre_id && (r.statut === "acompte" || r.statut === "payee")) prises.set(r.chambre_id, (prises.get(r.chambre_id) ?? 0) + (r.duo ? 2 : 1));
   return prises;
 };
+
+/** Places d'une chambre. Sans nombre renseigné : une place, ou deux si elle propose l'offre Duo. */
+export const capaciteChambre = (c: { places: number | null; prix_duo_cents: number | null }) => c.places ?? (c.prix_duo_cents != null ? 2 : 1);
+
+/** Libellé de la chambre réservée, avec la mention Duo. */
+export const chambreReservee = (r: { chambre_nom: string | null; duo?: boolean }) => (r.chambre_nom ? `${r.chambre_nom}${r.duo ? " · Duo" : ""}` : null);
 
 /**
  * Règle d'annulation par le participant (reprise dans les CGV). Pour la changer,

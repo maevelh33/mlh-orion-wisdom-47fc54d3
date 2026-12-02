@@ -10,6 +10,8 @@
 //   course-invite-preview { courseId }            → s'envoie l'invitation à soi-même
 //   sejour-inviter { demandeId }                  → lien personnel (72 h) pour réserver et payer un séjour
 //   sejour-solde { reservationId }                → e-mail « solde à régler »
+//   sejour-groupe { sejourId }                    → envoie le lien du groupe WhatsApp aux participants
+//   sejour-annuler { sejourId }                   → annule le séjour, rembourse tout le monde à 100 %
 import type { Config } from "@netlify/functions";
 import {
   importCoursePaymentLink,
@@ -24,7 +26,7 @@ import { getStripe, getSupabaseAdmin } from "../lib/clients";
 import { brevoMailer, courseInvitationEmail, layout, welcomeEmail } from "../lib/email";
 import { siteUrl } from "../lib/env";
 import { fail, getUser, isAdmin, json } from "../lib/http";
-import { demanderSolde, inviterAReserver, ReservationRefusee } from "../lib/reservations";
+import { annulerSejour, demanderSolde, envoyerGroupe, inviterAReserver, ReservationRefusee } from "../lib/reservations";
 
 export default async (req: Request) => {
   if (req.method !== "POST") return fail("Méthode non autorisée", 405);
@@ -114,6 +116,10 @@ export default async (req: Request) => {
         return json(await inviterAReserver(db, brevoMailer, body.demandeId, siteUrl()));
       case "sejour-solde":
         return json(await demanderSolde(db, brevoMailer, body.reservationId, siteUrl()));
+      case "sejour-groupe":
+        return json(await envoyerGroupe(db, brevoMailer, body.sejourId, siteUrl()));
+      case "sejour-annuler":
+        return json(await annulerSejour(db, getStripe(), brevoMailer, body.sejourId, siteUrl()));
       default:
         return fail("Action inconnue");
     }

@@ -45,6 +45,53 @@ describe("réservation", () => {
     expect([...prises]).toEqual([["a", 2]]);
   });
 
+  it("date limite et minimum de participants", async () => {
+    const { bilanInscriptions, dateLongue, inscriptionsCloses, participantsInscrits } = await import("./sejours");
+    expect(dateLongue("2027-01-15")).toBe("15 janvier 2027");
+    // Ouvertes jusqu'au soir de la date limite, heure de Paris.
+    expect(inscriptionsCloses(null)).toBe(false);
+    expect(inscriptionsCloses("2027-01-15", new Date("2027-01-15T22:30:00Z"))).toBe(false); // 23 h 30 à Paris
+    expect(inscriptionsCloses("2027-01-15", new Date("2027-01-15T23:30:00Z"))).toBe(true); // 0 h 30 le 16
+    const resas = [
+      { statut: "acompte" as const, duo: true },
+      { statut: "payee" as const },
+      { statut: "invitee" as const },
+      { statut: "annulee" as const },
+    ];
+    expect(participantsInscrits(resas)).toBe(3);
+    const apres = new Date("2027-01-20T12:00:00Z");
+    expect(bilanInscriptions({ date_limite_inscription: "2027-01-15", participants_min: 6, annule_le: null }, resas, apres)).toEqual({
+      inscrits: 3,
+      closes: true,
+      atteint: false,
+      aAnnuler: true,
+    });
+    expect(bilanInscriptions({ date_limite_inscription: "2027-01-15", participants_min: 3, annule_le: null }, resas, apres).aAnnuler).toBe(false);
+    expect(bilanInscriptions({ date_limite_inscription: "2027-01-15", participants_min: 6, annule_le: "2027-01-16" }, resas, apres).aAnnuler).toBe(false);
+  });
+
+  it("séjour confirmé : minimum atteint et pas annulé", async () => {
+    const { sejourConfirme } = await import("./sejours");
+    expect(sejourConfirme({ participants_min: null, annule_le: null }, 1)).toBe(true);
+    expect(sejourConfirme({ participants_min: 6, annule_le: null }, 5)).toBe(false);
+    expect(sejourConfirme({ participants_min: 6, annule_le: null }, 6)).toBe(true);
+    expect(sejourConfirme({ participants_min: 6, annule_le: "2027-01-16" }, 8)).toBe(false);
+  });
+
+  it("offre Duo : deux places prises, capacité par défaut de deux", async () => {
+    const { capaciteChambre, chambreReservee, placesPrises } = await import("./sejours");
+    const prises = placesPrises([
+      { chambre_id: "a", statut: "acompte", duo: true },
+      { chambre_id: "a", statut: "payee" },
+    ]);
+    expect(prises.get("a")).toBe(3);
+    expect(capaciteChambre({ places: null, prix_duo_cents: null })).toBe(1);
+    expect(capaciteChambre({ places: null, prix_duo_cents: 160000 })).toBe(2);
+    expect(capaciteChambre({ places: 4, prix_duo_cents: 160000 })).toBe(4);
+    expect(chambreReservee({ chambre_nom: "Suite", duo: true })).toBe("Suite · Duo");
+    expect(chambreReservee({ chambre_nom: "Suite", duo: false })).toBe("Suite");
+  });
+
   it("règle d'annulation par paliers", async () => {
     const { remboursementAnnulation } = await import("./sejours");
     const r = { acompte_cents: 30000, montant_paye_cents: 100000, acompte_rembourse_cents: 0, solde_rembourse_cents: 0 };

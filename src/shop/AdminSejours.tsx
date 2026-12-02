@@ -9,6 +9,11 @@ import { callApi } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { photoUrl } from "@/lib/sejoursPhotos";
 import {
+  bilanInscriptions,
+  sejourConfirme,
+  capaciteChambre,
+  dateLongue,
+  chambreReservee,
   heureAppel,
   jourAppel,
   parsePrix,
@@ -217,7 +222,7 @@ const Reservation = ({ demande, reservation, sejour }: { demande: DemandeAppelRo
       ) : (
         <div className="space-y-3 font-body text-sm">
           <p className="text-foreground">
-            {reservation.statut === "payee" ? "Entièrement réglée" : reservation.statut === "annulee" ? "Annulée" : "Acompte payé"} · {reservation.chambre_nom ?? "—"} ·{" "}
+            {reservation.statut === "payee" ? "Entièrement réglée" : reservation.statut === "annulee" ? "Annulée" : "Acompte payé"} · {chambreReservee(reservation) ?? "—"} ·{" "}
             {prixSejour(reservation.montant_paye_cents)} payés sur {reservation.prix_cents != null ? prixSejour(reservation.prix_cents) : "—"}
             {rembourse > 0 && <span className="text-bordeaux"> · {prixSejour(rembourse)} remboursés</span>}
           </p>
@@ -488,6 +493,9 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
     ambiance: sejour.ambiance.join(","),
     acompte_pourcent: String(sejour.acompte_pourcent ?? 30),
     date_debut: sejour.date_debut ?? "",
+    date_limite_inscription: sejour.date_limite_inscription ?? "",
+    participants_min: sejour.participants_min ? String(sejour.participants_min) : "",
+    whatsapp_url: sejour.whatsapp_url ?? "",
   };
   const [form, setForm] = useState(saved);
   const [message, setMessage] = useState<Message>(null);
@@ -506,7 +514,20 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
     if (!form.titre.trim()) return setMessage({ tone: "danger", text: "Le titre est obligatoire." });
     const acompte = Number(form.acompte_pourcent);
     if (!Number.isInteger(acompte) || acompte < 1 || acompte > 100) return setMessage({ tone: "danger", text: "L'acompte doit être un pourcentage entre 1 et 100." });
-    update({ ...form, titre: form.titre.trim(), ambiance: form.ambiance.split(","), acompte_pourcent: acompte, date_debut: form.date_debut || null });
+    if (form.whatsapp_url.trim() && !/^https:\/\/(chat\.whatsapp\.com|wa\.me)\//.test(form.whatsapp_url.trim()))
+      return setMessage({ tone: "danger", text: "Le lien du groupe doit commencer par https://chat.whatsapp.com/" });
+    const minimum = form.participants_min.trim() ? Number(form.participants_min) : null;
+    if (minimum !== null && (!Number.isInteger(minimum) || minimum < 1)) return setMessage({ tone: "danger", text: "Nombre minimum de participants invalide." });
+    update({
+      ...form,
+      titre: form.titre.trim(),
+      ambiance: form.ambiance.split(","),
+      acompte_pourcent: acompte,
+      date_debut: form.date_debut || null,
+      date_limite_inscription: form.date_limite_inscription || null,
+      participants_min: minimum,
+      whatsapp_url: form.whatsapp_url.trim() || null,
+    });
   };
   const couleurs = form.ambiance.split(",");
 
@@ -552,6 +573,18 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
         </Field>
         <Field label="Premier jour du séjour" hint="Sert au calcul des remboursements en cas d'annulation. Non affiché.">
           <input type="date" value={form.date_debut} onChange={set("date_debut")} className={inputClass} />
+        </Field>
+        <Field label="Date limite d'inscription" hint="Affichée sur la page. Le soir de cette date, les appels et les nouvelles réservations ferment.">
+          <input type="date" value={form.date_limite_inscription} onChange={set("date_limite_inscription")} className={inputClass} />
+        </Field>
+        <Field label="Participants minimum" hint="Affiché sur la page. S'il n'est pas atteint à la date limite, vous annulez le séjour et tout le monde est remboursé.">
+          <input inputMode="numeric" value={form.participants_min} onChange={set("participants_min")} className={inputClass} placeholder="ex. 6" />
+        </Field>
+        <Field
+          label="Groupe WhatsApp privé"
+          hint="Lien d'invitation (WhatsApp > groupe > Inviter via un lien). Jamais affiché au public : seuls les participants qui ont payé le voient, une fois le séjour confirmé."
+        >
+          <input value={form.whatsapp_url} onChange={set("whatsapp_url")} className={inputClass} placeholder="https://chat.whatsapp.com/…" />
         </Field>
       </div>
             <Field label="Résumé (carte de la page Séjours)">
@@ -673,13 +706,16 @@ const Photos = ({ sejour }: { sejour: SejourRow }) => {
   );
 };
 
+const euros = (cents: number | null) => (cents != null ? (cents / 100).toFixed(2).replace(".", ",").replace(",00", "") : "");
+
 const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow; index: number; liste: ChambreRow[]; prises: number }) => {
   const queryClient = useQueryClient();
   const saved = {
     nom: chambre.nom,
     couchage: chambre.couchage,
     places: chambre.places ? String(chambre.places) : "",
-    prix: chambre.prix_cents != null ? (chambre.prix_cents / 100).toFixed(2).replace(".", ",").replace(",00", "") : "",
+    prix: euros(chambre.prix_cents),
+    prixDuo: euros(chambre.prix_duo_cents),
     description: chambre.description,
     avantages: chambre.avantages,
   };
@@ -700,10 +736,12 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
     e.preventDefault();
     const prix = parsePrix(form.prix);
     if (Number.isNaN(prix)) return setMessage({ tone: "danger", text: "Prix illisible. Écrivez par exemple « 890 » ou « 1 250,50 »." });
+    const prixDuo = parsePrix(form.prixDuo);
+    if (Number.isNaN(prixDuo)) return setMessage({ tone: "danger", text: "Prix Duo illisible. Écrivez par exemple « 1 600 » ou laissez vide." });
     const places = form.places.trim() ? Number(form.places) : null;
     if (places !== null && (!Number.isInteger(places) || places < 1)) return setMessage({ tone: "danger", text: "Nombre de places invalide." });
     if (!form.nom.trim()) return setMessage({ tone: "danger", text: "Le nom est obligatoire." });
-    update({ nom: form.nom.trim(), couchage: form.couchage.trim(), places, prix_cents: prix, description: form.description.trim(), avantages: form.avantages.trim() });
+    update({ nom: form.nom.trim(), couchage: form.couchage.trim(), places, prix_cents: prix, prix_duo_cents: prixDuo, description: form.description.trim(), avantages: form.avantages.trim() });
   };
 
   const photo = async (file: File | undefined) => {
@@ -734,8 +772,9 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
             {chambre.nom}
           </span>
           <span className="ml-3 font-body text-xs text-muted-foreground">{chambre.prix_cents != null ? prixSejour(chambre.prix_cents) : "prix à définir"}</span>
-          <span className={`ml-3 font-body text-xs ${prises > (chambre.places ?? 1) ? "text-destructive" : "text-muted-foreground"}`}>
-            {prises}/{chambre.places ?? 1} réservée{prises > 1 ? "s" : ""}
+          {chambre.prix_duo_cents != null && <span className="ml-3 font-body text-xs text-muted-foreground">Duo {prixSejour(chambre.prix_duo_cents)}</span>}
+          <span className={`ml-3 font-body text-xs ${prises > capaciteChambre(chambre) ? "text-destructive" : "text-muted-foreground"}`}>
+            {prises}/{capaciteChambre(chambre)} place{capaciteChambre(chambre) > 1 ? "s" : ""} prise{capaciteChambre(chambre) > 1 ? "s" : ""}
           </span>
           {dirty && <span className="ml-3 font-body text-xs text-bordeaux">non enregistré</span>}
         </button>
@@ -754,7 +793,7 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
       </div>
       {open && (
         <form onSubmit={save} className="px-4 pb-5 pt-1 space-y-4 border-t border-border">
-          <div className="grid gap-4 md:grid-cols-[2fr_2fr_1fr_1fr] pt-4">
+          <div className="grid gap-4 md:grid-cols-[2fr_2fr_1fr_1fr_1fr] pt-4">
             <Field label="Nom">
               <input value={form.nom} onChange={set("nom")} className={inputClass} />
             </Field>
@@ -767,7 +806,14 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
             <Field label="Prix (€ / pers.)">
               <input inputMode="decimal" value={form.prix} onChange={set("prix")} className={inputClass} />
             </Field>
+            <Field label="Prix Duo (€ / 2 pers.)">
+              <input inputMode="decimal" value={form.prixDuo} onChange={set("prixDuo")} className={inputClass} placeholder="aucun" />
+            </Field>
           </div>
+          <p className="font-body text-xs text-muted-foreground -mt-2">
+            Prix Duo : prix total pour deux personnes qui partagent la chambre (laisser vide s'il n'y a pas d'offre Duo). Une réservation en duo
+            compte pour deux places.
+          </p>
           <label className="flex items-center gap-3 font-body text-sm text-foreground cursor-pointer w-fit">
             <input type="checkbox" checked={chambre.vip} onChange={(e) => update({ vip: e.target.checked }, e.target.checked ? "Rangée en catégorie VIP." : "Retirée de la catégorie VIP.")} className="accent-[hsl(var(--bordeaux))]" />
             Catégorie VIP
@@ -904,6 +950,86 @@ const Activites = ({ sejour }: { sejour: SejourRow }) => {
   );
 };
 
+/** Inscrits, minimum, date limite ; et l'annulation du séjour avec remboursement intégral. */
+const Inscriptions = ({ sejour }: { sejour: SejourRow }) => {
+  const queryClient = useQueryClient();
+  const reservations = useReservations();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const siennes = (reservations.data ?? []).filter((r) => r.sejour_id === sejour.id);
+  const bilan = bilanInscriptions(sejour, siennes);
+  const payees = siennes.filter((r) => r.statut === "acompte" || r.statut === "payee");
+  const encaisse = payees.reduce((t, r) => t + r.montant_paye_cents - r.acompte_rembourse_cents - r.solde_rembourse_cents, 0);
+  if (!sejour.date_limite_inscription && !sejour.participants_min && !sejour.annule_le && payees.length === 0) return null;
+
+  const confirme = payees.length > 0 && sejourConfirme(sejour, bilan.inscrits);
+  const envoyerGroupe = async () => {
+    if (!confirm(`Envoyer le lien du groupe WhatsApp par e-mail aux ${payees.length} participant${payees.length > 1 ? "s" : ""} ?`)) return;
+    setBusy(true);
+    try {
+      const r = await callApi<{ envoyes: number; total: number }>("admin", { action: "sejour-groupe", sejourId: sejour.id });
+      setMessage({ tone: r.envoyes === r.total ? "success" : "danger", text: `Lien envoyé à ${r.envoyes} participant${r.envoyes > 1 ? "s" : ""} sur ${r.total}.` });
+    } catch (e) {
+      setMessage({ tone: "danger", text: errorText(e) });
+    }
+    setBusy(false);
+  };
+
+  const annuler = async () => {
+    if (
+      !confirm(
+        `Annuler « ${sejour.titre} » ?\n\n${payees.length} réservation${payees.length > 1 ? "s" : ""} payée${payees.length > 1 ? "s" : ""} : ${prixSejour(encaisse)} seront remboursés à 100 % par Stripe, chaque personne recevra un e-mail, et le séjour sera retiré du site.\n\nC'est définitif.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const r = await callApi<{ rembourses: number; erreurs: string[] }>("admin", { action: "sejour-annuler", sejourId: sejour.id });
+      setMessage(
+        r.erreurs.length
+          ? { tone: "danger", text: `Annulation incomplète, relancez-la. ${r.erreurs.join(" · ")}` }
+          : { tone: "success", text: `Séjour annulé : ${r.rembourses} personne${r.rembourses > 1 ? "s" : ""} remboursée${r.rembourses > 1 ? "s" : ""} et prévenue${r.rembourses > 1 ? "s" : ""}.` },
+      );
+    } catch (e) {
+      setMessage({ tone: "danger", text: errorText(e) });
+    }
+    setBusy(false);
+    queryClient.invalidateQueries({ queryKey: ["admin"] });
+  };
+
+  return (
+    <div className={`mb-6 p-4 rounded-sm border ${bilan.aAnnuler ? "border-destructive/60 bg-destructive/5" : "border-border bg-muted/30"} space-y-3`}>
+      <p className="font-body text-sm text-foreground">
+        <strong>{bilan.inscrits}</strong> participant{bilan.inscrits > 1 ? "s" : ""} inscrit{bilan.inscrits > 1 ? "s" : ""}
+        {sejour.participants_min ? ` sur ${sejour.participants_min} minimum` : ""}
+        {sejour.date_limite_inscription && ` · inscriptions ${bilan.closes ? "closes depuis le" : "jusqu'au"} ${dateLongue(sejour.date_limite_inscription)}`}
+      </p>
+      {sejour.annule_le ? (
+        <p className="font-body text-sm text-bordeaux">Séjour annulé le {formatDate(sejour.annule_le)} : les participants ont été remboursés.</p>
+      ) : bilan.aAnnuler ? (
+        <p className="font-body text-sm text-destructive">La date limite est passée et le minimum n'est pas atteint : le séjour doit être annulé.</p>
+      ) : bilan.closes && sejour.participants_min ? (
+        <p className="font-body text-sm text-foreground">Minimum atteint : le séjour est confirmé.</p>
+      ) : confirme && sejour.participants_min ? (
+        <p className="font-body text-sm text-foreground">Minimum atteint.</p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {confirme && (
+          <SecondaryButton disabled={busy || !sejour.whatsapp_url} onClick={envoyerGroupe} title={sejour.whatsapp_url ? undefined : "Ajoutez d'abord le lien du groupe dans les infos."}>
+            Envoyer le lien du groupe WhatsApp
+          </SecondaryButton>
+        )}
+        {!sejour.annule_le && (bilan.aAnnuler || payees.length > 0) && (
+          <SecondaryButton disabled={busy} onClick={annuler}>
+            {busy ? "En cours…" : "Annuler le séjour et rembourser tout le monde"}
+          </SecondaryButton>
+        )}
+      </div>
+      <Msg message={message} />
+    </div>
+  );
+};
+
 const onglets = [
   { id: "infos", label: "Textes et lieu" },
   { id: "photos", label: "Photos" },
@@ -934,7 +1060,7 @@ const SejourEditeur = ({ sejour, index, liste }: { sejour: SejourRow; index: num
           <span className="font-display text-lg text-foreground">{sejour.titre}</span>
           <span className="ml-3 font-body text-xs text-muted-foreground">
             {sejour.statut === "ouvert" ? "Inscriptions ouvertes" : sejour.statut === "complet" ? "Complet" : "À venir · inscriptions fermées"}
-            {!sejour.publie && " · masqué"}
+            {sejour.annule_le ? " · annulé" : !sejour.publie && " · masqué"}
           </span>
         </button>
         <label className="flex items-center gap-2 font-body text-xs text-muted-foreground cursor-pointer">
@@ -966,6 +1092,9 @@ const SejourEditeur = ({ sejour, index, liste }: { sejour: SejourRow; index: num
       </div>
       {open && (
         <div className="px-4 pb-6 border-t border-border">
+          <div className="pt-5">
+            <Inscriptions sejour={sejour} />
+          </div>
           <div role="tablist" className="flex gap-1 border-b border-border mb-6 overflow-x-auto">
             {onglets.map((o) => (
               <button

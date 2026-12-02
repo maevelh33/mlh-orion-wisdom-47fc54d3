@@ -14,7 +14,7 @@ type Detail = {
   lieu: string | null;
   dates: string | null;
   photos: { path: string; confirmee: boolean; legende: string | null }[];
-  chambres: { nom: string; vip: boolean; confirmee: boolean; prix_cents: number | null; description: string | null }[];
+  chambres: { nom: string; vip: boolean; confirmee: boolean; prix_cents: number | null; prix_duo_cents: number | null; description: string | null }[];
   activites: { moment: string; titre: string | null; confirmee: boolean }[];
 };
 
@@ -36,8 +36,9 @@ describe("migration séjours", () => {
 
   it("masque les prix, le lieu et les activités tant qu'ils ne sont pas confirmés", async () => {
     await asUser(ADMIN, "update public.sejours set lieu = 'Megève', dates = '12-15 février 2027' where id = 'chalet'");
-    await asUser(ADMIN, "update public.sejour_chambres set prix_cents = 90000, description = 'Vue sur les pistes' where sejour_id = 'chalet'");
+    await asUser(ADMIN, "update public.sejour_chambres set prix_cents = 90000, prix_duo_cents = 160000, description = 'Vue sur les pistes' where sejour_id = 'chalet'");
     const avant = await detail(null, "chalet");
+    expect(avant!.chambres.every((c) => c.prix_duo_cents === null)).toBe(true);
     expect(avant!.lieu).toBeNull();
     expect(avant!.dates).toBeNull();
     expect(avant!.chambres.map((c) => [c.nom, c.vip, c.prix_cents, c.description])).toEqual([
@@ -52,8 +53,13 @@ describe("migration séjours", () => {
     await asUser(ADMIN, "update public.sejour_activites set confirmee = true where moment = 'Jour 1 · soir'");
     const apres = await detail(CLIENT, "chalet");
     expect(apres!.lieu).toBe("Megève");
+    await asUser(ADMIN, "update public.sejours set date_limite_inscription = '2027-01-15', participants_min = 6 where id = 'chalet'");
+    await asUser(ADMIN, "update public.sejours set whatsapp_url = 'https://chat.whatsapp.com/secret' where id = 'chalet'");
+    const public_ = await detail(null, "chalet");
+    expect(public_).toMatchObject({ date_limite_inscription: "2027-01-15", participants_min: 6 });
+    expect(JSON.stringify(public_)).not.toContain("whatsapp"); // le lien du groupe ne sort jamais au public
     expect(apres!.dates).toBeNull();
-    expect(apres!.chambres.find((c) => c.nom === "Suite")).toMatchObject({ prix_cents: 90000, description: "Vue sur les pistes", confirmee: true });
+    expect(apres!.chambres.find((c) => c.nom === "Suite")).toMatchObject({ prix_cents: 90000, prix_duo_cents: 160000, description: "Vue sur les pistes", confirmee: true });
     expect(apres!.chambres.find((c) => c.nom === "Chambre privée")!.prix_cents).toBeNull();
     expect(apres!.activites[0].titre).toBe("Dîner d'accueil et premier cercle de conversation");
   });
