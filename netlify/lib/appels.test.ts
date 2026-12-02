@@ -42,7 +42,7 @@ it("formatAppel affiche l'heure de Paris", () => {
 });
 
 /** Imitation minimale de Supabase pour les tables utilisées. */
-const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: { code: string; message: string }; statut?: string }) => {
+const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: { code: string; message: string }; statut?: string; dateLimite?: string }) => {
   const inserted: Record<string, unknown>[] = [];
   const db = {
     rpc: async () => ({ data: opts.libres, error: null }),
@@ -50,7 +50,7 @@ const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: {
       const q = {
         select: () => q,
         eq: () => q,
-        maybeSingle: async () => ({ data: table === "sejours" ? { titre: "Séjour dans un Chalet", statut: opts.statut ?? "ouvert", publie: true } : null }),
+        maybeSingle: async () => ({ data: table === "sejours" ? { titre: "Séjour dans un Chalet", statut: opts.statut ?? "ouvert", publie: true, date_limite_inscription: opts.dateLimite ?? null } : null }),
         insert: async (row: Record<string, unknown>) => {
           if (opts.insertError) return { error: opts.insertError };
           inserted.push(row);
@@ -89,6 +89,12 @@ describe("enregistrerDemande", () => {
   it("refuse un séjour dont les inscriptions ne sont pas ouvertes", async () => {
     const { db, inserted } = fakeDb({ libres: [{ id: CRENEAU, debut: "2026-12-05T17:00:00Z" }], statut: "envisage" });
     await expect(enregistrerDemande(db, async () => {}, demande, "")).rejects.toMatchObject({ status: 403 });
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("refuse après la date limite d'inscription", async () => {
+    const { db, inserted } = fakeDb({ libres: [{ id: CRENEAU, debut: "2026-12-05T17:00:00Z" }], dateLimite: "2020-01-15" });
+    await expect(enregistrerDemande(db, async () => {}, demande, "https://mlhorion.com")).rejects.toThrow("closes depuis le 15 janvier 2020");
     expect(inserted).toHaveLength(0);
   });
 

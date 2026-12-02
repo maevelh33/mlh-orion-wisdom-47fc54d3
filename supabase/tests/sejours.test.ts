@@ -53,6 +53,11 @@ describe("migration séjours", () => {
     await asUser(ADMIN, "update public.sejour_activites set confirmee = true where moment = 'Jour 1 · soir'");
     const apres = await detail(CLIENT, "chalet");
     expect(apres!.lieu).toBe("Megève");
+    await asUser(ADMIN, "update public.sejours set date_limite_inscription = '2027-01-15', participants_min = 6 where id = 'chalet'");
+    await asUser(ADMIN, "update public.sejours set whatsapp_url = 'https://chat.whatsapp.com/secret' where id = 'chalet'");
+    const public_ = await detail(null, "chalet");
+    expect(public_).toMatchObject({ date_limite_inscription: "2027-01-15", participants_min: 6 });
+    expect(JSON.stringify(public_)).not.toContain("whatsapp"); // le lien du groupe ne sort jamais au public
     expect(apres!.dates).toBeNull();
     expect(apres!.chambres.find((c) => c.nom === "Suite")).toMatchObject({ prix_cents: 90000, prix_duo_cents: 160000, description: "Vue sur les pistes", confirmee: true });
     expect(apres!.chambres.find((c) => c.nom === "Chambre privée")!.prix_cents).toBeNull();

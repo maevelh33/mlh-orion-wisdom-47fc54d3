@@ -3,7 +3,8 @@ import type Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 import type { ReservationRow } from "../../src/lib/sejours";
 import type { Email } from "./email";
-import { buildSejourCheckoutParams, etatDe, handleSejourRefund, handleSejourSession, type SejourDeps } from "./reservations";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { annulerSejour, buildSejourCheckoutParams, etatDe, handleSejourRefund, handleSejourSession, type SejourDeps } from "./reservations";
 
 const base: ReservationRow = {
   id: "res-1",
@@ -153,5 +154,54 @@ describe("offre Duo", () => {
     } as unknown as Stripe.Event;
     await handleSejourSession(event, d);
     expect(state.row).toMatchObject({ statut: "acompte", duo: true, prix_cents: 160000, montant_paye_cents: 48000 });
+  });
+});
+
+describe("annulation du séjour (minimum non atteint)", () => {
+  it("rembourse tout ce qui reste sur chaque paiement, annule et prévient chacun", async () => {
+    const resas: ReservationRow[] = [
+      { ...base, id: "r1", statut: "payee", acompte_payment_intent_id: "pi_a1", solde_payment_intent_id: "pi_s1", montant_paye_cents: 159000, acompte_cents: 47700, prix_cents: 159000, chambre_nom: "Suite" },
+      { ...base, id: "r2", email: "leo@example.com", statut: "acompte", acompte_payment_intent_id: "pi_a2", montant_paye_cents: 20700, acompte_cents: 20700 },
+      { ...base, id: "r3", email: "zoe@example.com", statut: "invitee" },
+    ];
+    const updates: { table: string; patch: Record<string, unknown> }[] = [];
+    const db = {
+      from: (table: string) => {
+        let patch: Record<string, unknown> | null = null;
+        const q = {
+          select: () => q,
+          eq: () => q,
+          neq: () => q,
+          update: (p: Record<string, unknown>) => ((patch = p), q),
+          maybeSingle: async () => ({ data: { id: "chalet", titre: "Séjour dans un Chalet" }, error: null }),
+          then: (resolve: (v: unknown) => void) => {
+            if (patch) updates.push({ table, patch });
+            resolve({ data: patch ? null : resas, error: null });
+          },
+        };
+        return q;
+      },
+    } as unknown as SupabaseClient;
+    // pi_a1 déjà remboursé en partie (10 000) : seul le reste part.
+    const charges: Record<string, { amount: number; amount_refunded: number }> = {
+      pi_a1: { amount: 47700, amount_refunded: 10000 },
+      pi_s1: { amount: 111300, amount_refunded: 0 },
+      pi_a2: { amount: 20700, amount_refunded: 0 },
+    };
+    const refunds: string[] = [];
+    const stripe = {
+      paymentIntents: { retrieve: async (pi: string) => ({ latest_charge: charges[pi] }) },
+      refunds: { create: async (p: { payment_intent: string }) => void refunds.push(p.payment_intent) },
+    } as unknown as Stripe;
+    const sent: Email[] = [];
+
+    const res = await annulerSejour(db, stripe, async (m) => void sent.push(m), "chalet", "https://mlhorion.com");
+
+    expect(res).toEqual({ rembourses: 2, erreurs: [] });
+    expect(refunds).toEqual(["pi_a1", "pi_s1", "pi_a2"]);
+    expect(updates.filter((u) => u.table === "sejour_reservations").map((u) => u.patch)).toEqual([{ statut: "annulee" }, { statut: "annulee" }, { statut: "annulee" }]);
+    expect(updates.find((u) => u.table === "sejours")!.patch).toMatchObject({ publie: false, annule_le: expect.any(String) });
+    expect(sent.map((m) => m.to)).toEqual(["ana@example.com", "leo@example.com"]);
+    expect(sent[0].html.replace(/\s/g, " ")).toContain("1 490 €") // 37 700 + 111 300;
   });
 });

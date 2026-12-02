@@ -6,6 +6,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   acompteDe,
   capaciteChambre,
+  dateLongue,
+  inscriptionsCloses,
+  participantsInscrits,
+  sejourConfirme,
   chambreReservee,
   placesPrises,
   prixSejour,
@@ -14,6 +18,8 @@ import {
 } from "../../src/lib/sejours";
 import {
   sejourAcompteEmail,
+  sejourAnnuleEmail,
+  sejourGroupeEmail,
   sejourInvitationEmail,
   sejourPaiementAdminEmail,
   sejourPayeEmail,
@@ -40,6 +46,10 @@ interface SejourInfos {
   dates_confirmees: boolean;
   acompte_pourcent: number;
   date_debut: string | null;
+  date_limite_inscription: string | null;
+  participants_min: number | null;
+  annule_le: string | null;
+  whatsapp_url: string | null;
 }
 
 interface ChambreInfos {
@@ -76,10 +86,13 @@ const reservationParToken = async (db: SupabaseClient, token: string) => {
   return r;
 };
 
+const reservationsDe = (db: SupabaseClient, sejourId: string) =>
+  one<ReservationRow[]>(db.from("sejour_reservations").select("chambre_id, statut, duo").eq("sejour_id", sejourId));
+
 /** Chambres confirmées et tarifées, avec les places restantes. */
 const chambresDisponibles = async (db: SupabaseClient, sejour: SejourInfos) => {
   const chambres = await one<ChambreInfos[]>(db.from("sejour_chambres").select("*").eq("sejour_id", sejour.id).order("position"));
-  const reservations = await one<ReservationRow[]>(db.from("sejour_reservations").select("chambre_id, statut, duo").eq("sejour_id", sejour.id));
+  const reservations = await reservationsDe(db, sejour.id);
   const prises = placesPrises(reservations);
   return chambres
     .filter((c) => c.confirmee && c.prix_cents != null)
@@ -114,6 +127,9 @@ export const voirReservation = async (db: SupabaseClient, token: string) => {
   if (!sejour) throw new ReservationRefusee("Ce séjour n'existe plus.", 404);
   const etat = etatDe(r);
   const paye = r.montant_paye_cents;
+  const inscrit = etat === "acompte" || etat === "payee";
+  // Le lien du groupe WhatsApp n'est donné qu'aux participants qui ont payé, une fois le séjour confirmé.
+  const confirme = inscrit && sejourConfirme(sejour, participantsInscrits(await reservationsDe(db, sejour.id)));
   return {
     etat,
     prenom: r.prenom,
@@ -125,11 +141,19 @@ export const voirReservation = async (db: SupabaseClient, token: string) => {
       lieu: sejour.lieu_confirme && sejour.lieu ? sejour.lieu : null,
       dates: sejour.dates_confirmees && sejour.dates ? sejour.dates : null,
       acompte_pourcent: sejour.acompte_pourcent,
+      date_limite_inscription: sejour.date_limite_inscription,
+      participants_min: sejour.participants_min,
+      inscriptions_closes: inscriptionsCloses(sejour.date_limite_inscription) || !!sejour.annule_le,
     },
     chambres: etat === "choisir" ? await chambresDisponibles(db, sejour) : [],
     reservation:
       etat === "acompte" || etat === "payee"
-        ? { chambre: chambreReservee(r), duo: r.duo, prix_cents: r.prix_cents, acompte_cents: r.acompte_cents, paye_cents: paye, solde_cents: Math.max(0, (r.prix_cents ?? 0) - paye) }
+        ? {
+            groupe: confirme ? (sejour.whatsapp_url ?? null) : null,
+            confirme,
+            chambre: chambreReservee(r),
+            duo: r.duo,
+            prix_cents: r.prix_cents, acompte_cents: r.acompte_cents, paye_cents: paye, solde_cents: Math.max(0, (r.prix_cents ?? 0) - paye) }
         : null,
   };
 };
@@ -205,6 +229,9 @@ export const payerReservation = async (
   const etat = etatDe(r);
 
   if (etat === "choisir") {
+    if (sejour.annule_le) throw new ReservationRefusee("Ce séjour a été annulé.", 410);
+    if (inscriptionsCloses(sejour.date_limite_inscription))
+      throw new ReservationRefusee(`Les inscriptions sont closes depuis le ${dateLongue(sejour.date_limite_inscription!)}.`, 410);
     const chambre = (await chambresDisponibles(db, sejour)).find((c) => c.id === chambreId);
     if (!chambre) throw new ReservationRefusee("Choisissez une chambre.");
     if (chambre.places_restantes < 1) throw new ReservationRefusee("Cette chambre vient d'être réservée. Choisissez-en une autre.", 409);
@@ -293,6 +320,56 @@ export const demanderSolde = async (db: SupabaseClient, mailer: Mailer, reservat
   await mailer(sejourSoldeDemandeEmail(resume(r, sejour?.titre ?? "Séjour Orion", site), site));
   await one(db.from("sejour_reservations").update({ solde_demande_le: new Date().toISOString() }).eq("id", r.id));
   return { envoye: r.email };
+};
+
+/** Envoie le lien du groupe WhatsApp à chaque participant (action de l'administratrice, séjour confirmé). */
+export const envoyerGroupe = async (db: SupabaseClient, mailer: Mailer, sejourId: string, site: string) => {
+  const sejour = await sejourDe(db, sejourId);
+  if (!sejour) throw new ReservationRefusee("Séjour introuvable.", 404);
+  if (!sejour.whatsapp_url) throw new ReservationRefusee("Ajoutez d'abord le lien du groupe WhatsApp dans les infos du séjour.");
+  const reservations = await one<ReservationRow[]>(db.from("sejour_reservations").select("*").eq("sejour_id", sejourId).in("statut", ["acompte", "payee"]));
+  if (!sejourConfirme(sejour, participantsInscrits(reservations))) throw new ReservationRefusee("Le séjour n'est pas encore confirmé (minimum de participants non atteint).");
+  const results = await Promise.allSettled(reservations.map((r) => mailer(sejourGroupeEmail({ ...resume(r, sejour.titre, site), whatsapp: sejour.whatsapp_url! }, site))));
+  return { envoyes: results.filter((x) => x.status === "fulfilled").length, total: reservations.length };
+};
+
+/**
+ * Annule le séjour (action de l'administratrice, minimum non atteint) : rembourse intégralement
+ * chaque paiement, annule toutes les réservations, retire le séjour du site et prévient chacun.
+ */
+export const annulerSejour = async (db: SupabaseClient, stripe: Stripe, mailer: Mailer, sejourId: string, site: string) => {
+  const sejour = await sejourDe(db, sejourId);
+  if (!sejour) throw new ReservationRefusee("Séjour introuvable.", 404);
+  const reservations = await one<ReservationRow[]>(db.from("sejour_reservations").select("*").eq("sejour_id", sejourId).neq("statut", "annulee"));
+  const erreurs: string[] = [];
+  let rembourses = 0;
+  for (const r of reservations) {
+    let rembourse = 0;
+    try {
+      for (const pi of [r.acompte_payment_intent_id, r.solde_payment_intent_id]) {
+        if (!pi) continue;
+        // Sans montant : Stripe rembourse tout ce qui ne l'a pas encore été sur ce paiement.
+        const paiement = await stripe.paymentIntents.retrieve(pi, { expand: ["latest_charge"] });
+        const charge = paiement.latest_charge as Stripe.Charge | null;
+        const reste = charge ? charge.amount - charge.amount_refunded : 0;
+        if (reste <= 0) continue;
+        await stripe.refunds.create({ payment_intent: pi, reason: "requested_by_customer" }, { idempotencyKey: `annulation-sejour-${r.id}-${pi}` });
+        rembourse += reste;
+      }
+    } catch (e) {
+      erreurs.push(`${r.prenom} ${r.nom} : ${e instanceof Error ? e.message : String(e)}`);
+      continue; // Réservation laissée telle quelle : relancer l'annulation la reprendra.
+    }
+    await one(db.from("sejour_reservations").update({ statut: "annulee" }).eq("id", r.id));
+    if (r.statut !== "invitee") {
+      rembourses++;
+      await mailer(sejourAnnuleEmail({ ...resume(r, sejour.titre, site), rembourse: rembourse > 0 ? prixSejour(rembourse) : undefined }, site)).catch(
+        (e) => erreurs.push(`e-mail à ${r.email} non envoyé : ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }
+  }
+  if (erreurs.length === 0) await one(db.from("sejours").update({ annule_le: new Date().toISOString(), publie: false }).eq("id", sejourId));
+  return { rembourses, erreurs };
 };
 
 // ---------------------------------------------------------------------------

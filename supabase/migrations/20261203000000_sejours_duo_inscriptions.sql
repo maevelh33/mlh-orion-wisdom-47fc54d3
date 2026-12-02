@@ -1,4 +1,4 @@
--- Séjours Orion : offre Duo sur les chambres.
+-- Séjours Orion : offre Duo sur les chambres, date limite d'inscription et minimum de participants.
 -- À exécuter une fois dans Supabase, APRÈS 20261202000000_sejours_reservations.sql :
 -- SQL Editor > New query (onglet vide) > coller > Run.
 --
@@ -6,12 +6,24 @@
 -- pour deux personnes qui la partagent (couple, ami·e…). La personne retenue après l'appel
 -- choisit alors « Seul·e » ou « En duo ».
 -- Une réservation en duo compte pour deux places de la chambre.
+--
+-- Chaque séjour peut aussi avoir une date limite d'inscription et un nombre minimum de
+-- participants. Après cette date, plus d'appel ni de nouvelle réservation. Si le minimum
+-- n'est pas atteint, l'administratrice annule le séjour : tout le monde est remboursé à 100 %.
+-- Une fois le séjour confirmé, les participants qui ont payé reçoivent le lien du groupe
+-- WhatsApp privé (jamais visible du public : il n'est pas dans sejour_detail).
 
 alter table public.sejour_chambres
   add column prix_duo_cents integer check (prix_duo_cents >= 0);   -- prix total pour deux personnes
 
 alter table public.sejour_reservations
   add column duo boolean not null default false;   -- réservation en duo (deux places)
+
+alter table public.sejours
+  add column date_limite_inscription date,                                   -- dernier jour pour s'inscrire
+  add column participants_min        integer check (participants_min > 0),   -- en dessous, le séjour est annulé
+  add column annule_le               timestamptz,                            -- séjour annulé (tous remboursés)
+  add column whatsapp_url            text;                                   -- groupe privé des participants
 
 -- Le prix Duo est flouté (null) tant que la chambre n'est pas confirmée, comme les autres champs.
 create or replace function public.sejour_detail(sejour text)
@@ -22,6 +34,8 @@ language sql stable security definer set search_path = public as $$
     'presentation', s.presentation, 'statut', s.statut, 'format', s.format, 'ambiance', s.ambiance,
     'lieu', case when s.lieu_confirme and s.lieu <> '' then s.lieu end,
     'dates', case when s.dates_confirmees and s.dates <> '' then s.dates end,
+    'date_limite_inscription', s.date_limite_inscription,
+    'participants_min', s.participants_min,
     'photos', coalesce((
       select jsonb_agg(jsonb_build_object('id', p.id, 'path', p.path, 'confirmee', p.confirmee,
                                           'legende', case when p.confirmee then p.legende end)

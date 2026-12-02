@@ -399,6 +399,42 @@ export const sejourRemboursementEmail = (r: ReservationResume, site: string): Em
   ),
 });
 
+/** Séjour annulé par l'organisatrice (minimum de participants non atteint) : tout est remboursé. */
+export const sejourAnnuleEmail = (r: ReservationResume, site: string): Email => ({
+  to: r.email,
+  subject: `Séjour annulé — ${r.sejourTitre}`,
+  html: layout(
+    "Le séjour n'aura pas lieu",
+    [
+      p(`Bonjour ${esc(r.prenom)},`),
+      p(`Je suis sincèrement désolée : le ${esc(minuscule(r.sejourTitre))} n'a pas réuni assez de participants à la date limite d'inscription. Il n'aura donc pas lieu.`),
+      r.rembourse
+        ? p(`Comme prévu dans les conditions, tout vous est remboursé : <strong style="color:${C.ink}">${esc(r.rembourse)}</strong>. Le remboursement apparaîtra sur votre compte sous 5 à 10 jours.`)
+        : "",
+      p("Merci pour votre confiance. J'espère vous retrouver lors d'un prochain séjour, je vous préviendrai en priorité."),
+    ].join(""),
+    site,
+    RESERVATION_NOTE,
+  ),
+});
+
+/** Séjour confirmé : lien du groupe WhatsApp privé des participants. */
+export const sejourGroupeEmail = (r: ReservationResume & { whatsapp: string }, site: string): Email => ({
+  to: r.email,
+  subject: `Le séjour est confirmé — ${r.sejourTitre}`,
+  html: layout(
+    "Le séjour est confirmé",
+    [
+      p(`Bonjour ${esc(r.prenom)},`),
+      p(`Bonne nouvelle : le ${esc(minuscule(r.sejourTitre))} aura bien lieu ! Pour faire connaissance avant le départ et recevoir les informations pratiques, rejoignez le groupe WhatsApp privé des participants.`),
+      `<p style="margin:24px 0">${button(r.whatsapp, "Rejoindre le groupe WhatsApp")}</p>`,
+      p("Ce lien est personnel au groupe : merci de ne pas le partager."),
+    ].join(""),
+    site,
+    RESERVATION_NOTE,
+  ),
+});
+
 /** Prévient l'administratrice d'un paiement de séjour. */
 export const sejourPaiementAdminEmail = (to: string, r: ReservationResume & { nom: string; part: "acompte" | "solde"; montant: string; alerte?: string }, site: string): Email => ({
   to,

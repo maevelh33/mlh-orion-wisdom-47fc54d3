@@ -52,6 +52,8 @@ export interface SejourDetail extends Omit<SejourCarte, "couverture" | "couvertu
   presentation: string;
   lieu: string | null;
   dates: string | null;
+  date_limite_inscription: string | null;
+  participants_min: number | null;
   photos: PhotoPublique[];
   chambres: ChambrePublique[];
   activites: ActivitePublique[];
@@ -75,6 +77,10 @@ export interface SejourRow {
   publie: boolean;
   acompte_pourcent: number;
   date_debut: string | null;
+  date_limite_inscription: string | null;
+  participants_min: number | null;
+  annule_le: string | null;
+  whatsapp_url: string | null;
 }
 export interface PhotoRow {
   id: string;
@@ -233,6 +239,34 @@ export interface ReservationRow {
   solde_demande_le: string | null;
   created_at: string;
 }
+
+/** « 15 janvier 2027 », pour une date sans heure (aaaa-mm-jj). */
+export const dateLongue = (jour: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${jour}T12:00:00Z`));
+
+/** Les inscriptions ferment le soir de la date limite (heure de Paris). */
+export const inscriptionsCloses = (dateLimite: string | null, maintenant = new Date()) =>
+  !!dateLimite && maintenant.toLocaleDateString("sv-SE", { timeZone: PARIS }) > dateLimite;
+
+/** Participants inscrits (acompte payé ou tout réglé) ; un duo compte pour deux. */
+export const participantsInscrits = (reservations: (Pick<ReservationRow, "statut"> & { duo?: boolean })[]) =>
+  reservations.reduce((n, r) => n + (r.statut === "acompte" || r.statut === "payee" ? (r.duo ? 2 : 1) : 0), 0);
+
+/** Bilan des inscriptions d'un séjour, pour l'administration. */
+export const bilanInscriptions = (
+  sejour: Pick<SejourRow, "date_limite_inscription" | "participants_min" | "annule_le">,
+  reservations: (Pick<ReservationRow, "statut"> & { duo?: boolean })[],
+  maintenant = new Date(),
+) => {
+  const inscrits = participantsInscrits(reservations);
+  const closes = inscriptionsCloses(sejour.date_limite_inscription, maintenant);
+  const atteint = sejour.participants_min == null || inscrits >= sejour.participants_min;
+  return { inscrits, closes, atteint, aAnnuler: !sejour.annule_le && closes && !atteint };
+};
+
+/** Séjour confirmé : pas annulé, et minimum de participants atteint (ou pas de minimum). */
+export const sejourConfirme = (sejour: Pick<SejourRow, "participants_min" | "annule_le">, inscrits: number) =>
+  !sejour.annule_le && (sejour.participants_min == null || inscrits >= sejour.participants_min);
 
 /** Durée de validité du lien personnel envoyé après l'appel. */
 export const VALIDITE_INVITATION_HEURES = 72;

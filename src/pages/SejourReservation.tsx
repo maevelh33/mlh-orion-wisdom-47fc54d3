@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BedDouble, CalendarDays, Check, Crown, Lock, MapPin, Users } from "lucide-react";
+import { BedDouble, CalendarDays, Check, Crown, Lock, MapPin, MessageCircle, Users } from "lucide-react";
 import FadeIn from "@/components/FadeIn";
 import { BoutonDore, CeintureOrion, Visuel, texteDore } from "@/components/SejoursDecor";
 import { callApi } from "@/lib/api";
-import { ANNULATION, lignes, prixSejour } from "@/lib/sejours";
+import { ANNULATION, dateLongue, lignes, prixSejour } from "@/lib/sejours";
 import { photoUrl } from "@/lib/sejoursPhotos";
 import { Notice, PageShell } from "@/shop/ui";
 
@@ -28,9 +28,13 @@ interface Vue {
   etat: "choisir" | "expiree" | "acompte" | "payee" | "annulee";
   prenom: string;
   expire_le: string;
-  sejour: { id: string; titre: string; sous_titre: string; lieu: string | null; dates: string | null; acompte_pourcent: number };
+  sejour: { id: string; titre: string; sous_titre: string; lieu: string | null; dates: string | null; acompte_pourcent: number;
+    date_limite_inscription: string | null;
+    participants_min: number | null;
+    inscriptions_closes: boolean;
+  };
   chambres: ChambreDispo[];
-  reservation: { chambre: string | null; prix_cents: number | null; acompte_cents: number | null; paye_cents: number; solde_cents: number } | null;
+  reservation: { groupe: string | null; confirme: boolean; chambre: string | null; prix_cents: number | null; acompte_cents: number | null; paye_cents: number; solde_cents: number } | null;
 }
 
 const AMBIANCE = ["#efe3cc", "#b59a6e", "#4b3a30"];
@@ -40,7 +44,7 @@ const expireDans = (iso: string) => {
   return heures >= 24 ? `${Math.floor(heures / 24)} j ${heures % 24} h` : `${heures} h`;
 };
 
-const Conditions = ({ pourcent }: { pourcent: number }) => (
+const Conditions = ({ pourcent, sejour }: { pourcent: number; sejour: Vue["sejour"] }) => (
   <ul className="space-y-1.5 font-body text-xs leading-relaxed text-muted-foreground">
     <li>· Acompte de {pourcent} % pour réserver votre place, solde à régler avant le séjour.</li>
     <li>
@@ -48,6 +52,13 @@ const Conditions = ({ pourcent }: { pourcent: number }) => (
       entre {ANNULATION.joursLongs} et {ANNULATION.joursCourts} jours ; aucun remboursement à moins de {ANNULATION.joursCourts} jours.
     </li>
     <li>· Vous pouvez à tout moment céder votre place à une personne de votre choix, après un appel avec elle.</li>
+    {sejour.participants_min ? (
+      <li>
+        · Le séjour a lieu à partir de {sejour.participants_min} participants
+        {sejour.date_limite_inscription ? ` inscrits au ${dateLongue(sejour.date_limite_inscription)}` : ""}. Sinon, il est annulé.
+      </li>
+    ) : null}
+    <li>· Une fois le séjour confirmé, vous rejoindrez le groupe WhatsApp privé des participants.</li>
     <li>· Si le séjour est annulé de mon fait (groupe incomplet par exemple), tout vous est remboursé.</li>
   </ul>
 );
@@ -179,6 +190,28 @@ const SejourReservation = () => {
                 </div>
               ))}
             </dl>
+            <div className="mt-8 flex items-start gap-3 p-4 border border-[#c9a44c]/30 rounded-sm">
+              <MessageCircle className="w-5 h-5 mt-0.5 shrink-0 text-[#a8853a]" />
+              {reservation.groupe ? (
+                <div className="space-y-3">
+                  <p className="font-body text-sm text-foreground">Le séjour est confirmé ! Rejoignez le groupe WhatsApp privé des participants.</p>
+                  <a
+                    href={reservation.groupe}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 font-body text-xs tracking-[0.2em] uppercase text-bordeaux underline underline-offset-4"
+                  >
+                    Rejoindre le groupe
+                  </a>
+                </div>
+              ) : (
+                <p className="font-body text-sm text-muted-foreground">
+                  {reservation.confirme
+                    ? "Le séjour est confirmé : je vous envoie très bientôt le lien du groupe WhatsApp privé des participants."
+                    : "Dès que le séjour sera confirmé, vous recevrez ici et par e-mail le lien du groupe WhatsApp privé des participants."}
+                </p>
+              )}
+            </div>
             {etat === "acompte" && reservation.solde_cents > 0 && (
               <div className="mt-8 space-y-5">
                 <label className="flex items-start gap-3 cursor-pointer font-body text-sm text-muted-foreground">
@@ -199,7 +232,7 @@ const SejourReservation = () => {
             )}
           </div>
           <div className="mt-8">
-            <Conditions pourcent={sejour.acompte_pourcent} />
+            <Conditions pourcent={sejour.acompte_pourcent} sejour={sejour} />
           </div>
         </FadeIn>
       </PageShell>
@@ -220,7 +253,9 @@ const SejourReservation = () => {
         </p>
       </FadeIn>
 
-      {chambres.length === 0 ? (
+      {sejour.inscriptions_closes ? (
+        <Notice>Les inscriptions à ce séjour sont closes : il n'est plus possible de réserver. Écrivez-moi si vous avez une question.</Notice>
+      ) : chambres.length === 0 ? (
         <Notice>Les chambres ne sont pas encore ouvertes à la réservation. Je reviens vers vous très vite.</Notice>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 mb-12" role="radiogroup" aria-label="Chambre">
@@ -296,7 +331,7 @@ const SejourReservation = () => {
         </div>
       )}
 
-      {chambres.length > 0 && (
+      {chambres.length > 0 && !sejour.inscriptions_closes && (
         <div className="max-w-2xl space-y-6">
           {duoPossible && choisie && (
             <fieldset className="space-y-4 border border-border rounded-sm p-5">
@@ -324,7 +359,7 @@ const SejourReservation = () => {
               </div>
             </fieldset>
           )}
-          <Conditions pourcent={sejour.acompte_pourcent} />
+          <Conditions pourcent={sejour.acompte_pourcent} sejour={sejour} />
           <label className="flex items-start gap-3 cursor-pointer font-body text-sm text-muted-foreground">
             <input type="checkbox" checked={cgv} onChange={(e) => setCgv(e.target.checked)} className="mt-1 accent-[hsl(var(--bordeaux))]" />
             <span>
