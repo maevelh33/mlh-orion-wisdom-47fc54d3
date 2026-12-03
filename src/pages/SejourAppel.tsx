@@ -5,7 +5,7 @@ import FadeIn from "@/components/FadeIn";
 import { BoutonDore, CeintureOrion, texteDore } from "@/components/SejoursDecor";
 import { sejoursParDefaut } from "@/data/sejours";
 import { callApi } from "@/lib/api";
-import { creneauxParJour, heureAppel, inscriptionsCloses } from "@/lib/sejours";
+import { creneauxParJour, heureAppel, inscriptionsCloses, jourAppel, phaseInscriptions, PRIORITE_HEURES } from "@/lib/sejours";
 import { supabase } from "@/lib/supabase";
 import { useCreneauxLibres, useSejour } from "@/shop/useSejours";
 import { Notice, PageShell } from "@/shop/ui";
@@ -88,7 +88,9 @@ const SejourAppel = () => {
 
   // Appel possible seulement quand les inscriptions du séjour sont ouvertes.
   const closes = !!sejour && "date_limite_inscription" in sejour && inscriptionsCloses(sejour.date_limite_inscription ?? null);
-  if (!confirme && (sejour?.statut !== "ouvert" || closes))
+  const ouverture = sejour && "ouverture_inscriptions" in sejour ? (sejour.ouverture_inscriptions ?? null) : null;
+  const { phase, ouvertATous } = phaseInscriptions(ouverture);
+  if (!confirme && (sejour?.statut !== "ouvert" || closes || phase === "avant"))
     return (
       <PageShell>
         <div className="max-w-xl mx-auto text-center py-10">
@@ -96,6 +98,8 @@ const SejourAppel = () => {
           <p className="font-body text-base text-muted-foreground mb-10">
             {closes
               ? "La date limite d'inscription à ce séjour est passée. Les prochaines dates seront annoncées sur la page Séjours."
+              : phase === "avant" && ouverture
+              ? `Les inscriptions ouvrent le ${jourAppel(ouverture)} à ${heureAppel(ouverture)}, d'abord pour la liste prioritaire.`
               : sejour?.statut === "complet"
               ? "Ce séjour est complet. Les prochaines dates seront annoncées sur la page Séjours."
               : "Les réservations d'appel ouvriront avec les inscriptions de ce séjour."}
@@ -145,6 +149,12 @@ const SejourAppel = () => {
             Un échange de 15 minutes, entièrement gratuit, avant toute réservation. Choisissez le moment qui vous arrange : c'est moi qui vous
             appelle.
           </p>
+          {phase === "prioritaire" && ouvertATous && (
+            <p className="-mt-6 mb-10 max-w-2xl p-4 border border-[#c9a44c]/40 bg-[#c9a44c]/10 rounded-sm font-body text-sm text-foreground">
+              Pendant {PRIORITE_HEURES} h, les appels sont réservés à la liste prioritaire : indiquez l'adresse e-mail avec laquelle vous vous y êtes
+              inscrit·e. Ouverture à tous le {jourAppel(ouvertATous)} à {heureAppel(ouvertATous)}.
+            </p>
+          )}
 
           <form onSubmit={envoyer} className="space-y-10" noValidate>
             {/* 1. Le moment */}

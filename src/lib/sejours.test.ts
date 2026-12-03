@@ -78,6 +78,16 @@ describe("réservation", () => {
     expect(sejourConfirme({ participants_min: 6, annule_le: "2027-01-16" }, 8)).toBe(false);
   });
 
+  it("liste prioritaire : 48 h d'avance, adresses nettoyées", async () => {
+    const { emailListe, phaseInscriptions } = await import("./sejours");
+    const ouverture = "2027-01-10T18:00:00Z";
+    expect(phaseInscriptions(null).phase).toBe("tous");
+    expect(phaseInscriptions(ouverture, new Date("2027-01-10T17:00:00Z")).phase).toBe("avant");
+    expect(phaseInscriptions(ouverture, new Date("2027-01-12T17:59:00Z")).phase).toBe("prioritaire");
+    expect(phaseInscriptions(ouverture, new Date("2027-01-12T18:00:00Z"))).toEqual({ phase: "tous", ouvertATous: "2027-01-12T18:00:00.000Z" });
+    expect(emailListe(" Ana@Example.com\nleo@example.com, ana@example.com ; pas-une-adresse")).toEqual(["ana@example.com", "leo@example.com"]);
+  });
+
   it("offre Duo : deux places prises, capacité par défaut de deux", async () => {
     const { capaciteChambre, chambreReservee, placesPrises } = await import("./sejours");
     const prises = placesPrises([

@@ -54,6 +54,7 @@ export interface SejourDetail extends Omit<SejourCarte, "couverture" | "couvertu
   dates: string | null;
   date_limite_inscription: string | null;
   participants_min: number | null;
+  ouverture_inscriptions: string | null;
   photos: PhotoPublique[];
   chambres: ChambrePublique[];
   activites: ActivitePublique[];
@@ -81,6 +82,7 @@ export interface SejourRow {
   participants_min: number | null;
   annule_le: string | null;
   whatsapp_url: string | null;
+  ouverture_inscriptions: string | null;
 }
 export interface PhotoRow {
   id: string;
@@ -303,9 +305,29 @@ export interface MonAppel {
   etat: "prevu" | "a_planifier";
 }
 export interface MesSejours {
+  prioritaire: boolean;
   reservations: MaReservation[];
   appels: MonAppel[];
 }
+
+/** Avance donnée à la liste prioritaire, à partir de l'ouverture des inscriptions. */
+export const PRIORITE_HEURES = 48;
+
+/**
+ * Où en sont les inscriptions d'un séjour : pas encore ouvertes, réservées à la liste
+ * prioritaire (48 h), ou ouvertes à tous. Sans date d'ouverture : ouvertes à tous.
+ */
+export const phaseInscriptions = (ouverture: string | null, maintenant = new Date()) => {
+  if (!ouverture) return { phase: "tous" as const, ouvertATous: null };
+  const debut = new Date(ouverture);
+  const ouvertATous = new Date(debut.getTime() + PRIORITE_HEURES * 3600_000);
+  const phase = maintenant < debut ? ("avant" as const) : maintenant < ouvertATous ? ("prioritaire" as const) : ("tous" as const);
+  return { phase, ouvertATous: ouvertATous.toISOString() };
+};
+
+/** Normalise une adresse e-mail et dit si elle est lisible. */
+export const emailListe = (texte: string) =>
+  [...new Set(texte.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
 
 /** Durée de validité du lien personnel envoyé après l'appel. */
 export const VALIDITE_INVITATION_HEURES = 72;

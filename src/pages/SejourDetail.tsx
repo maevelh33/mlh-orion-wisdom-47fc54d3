@@ -18,7 +18,7 @@ import {
   texteDore,
 } from "@/components/SejoursDecor";
 import { appelDecouverte, sejoursParDefaut } from "@/data/sejours";
-import { dateLongue, inscriptionsCloses, lignes, paragraphes, prixSejour, type ChambrePublique, type PhotoPublique, type SejourDetail as Detail } from "@/lib/sejours";
+import { dateLongue, heureAppel, inscriptionsCloses, jourAppel, phaseInscriptions, PRIORITE_HEURES, lignes, paragraphes, prixSejour, type ChambrePublique, type PhotoPublique, type SejourDetail as Detail } from "@/lib/sejours";
 import { supabase } from "@/lib/supabase";
 import { photoUrl } from "@/lib/sejoursPhotos";
 import { useSejour } from "@/shop/useSejours";
@@ -28,7 +28,7 @@ import NotFound from "./NotFound";
 /** Sans base de données (aperçu), la page s'affiche avec la carte par défaut, tout à confirmer. */
 const parDefaut = (id: string | undefined): Detail | null => {
   const carte = sejoursParDefaut.find((s) => s.id === id);
-  return carte ? { ...carte, presentation: "", lieu: null, dates: null, date_limite_inscription: null, participants_min: null, photos: [], chambres: [], activites: [] } : null;
+  return carte ? { ...carte, presentation: "", lieu: null, dates: null, date_limite_inscription: null, participants_min: null, ouverture_inscriptions: null, photos: [], chambres: [], activites: [] } : null;
 };
 
 const Hero = ({ sejour }: { sejour: Detail }) => (
@@ -62,7 +62,18 @@ const Hero = ({ sejour }: { sejour: Detail }) => (
           Inscriptions closes
         </p>
       )}
-      {sejour.statut === "ouvert" && !inscriptionsCloses(sejour.date_limite_inscription) && (
+      {sejour.statut === "ouvert" && !inscriptionsCloses(sejour.date_limite_inscription) && phaseInscriptions(sejour.ouverture_inscriptions).phase === "avant" && (
+        <p className="mt-8 inline-block px-3 py-1.5 border border-[#c9a44c]/60 font-body text-[10px] tracking-[0.3em] uppercase text-[#e0c27a]">
+          Ouverture des inscriptions le {jourAppel(sejour.ouverture_inscriptions!)} à {heureAppel(sejour.ouverture_inscriptions!)}
+        </p>
+      )}
+      {sejour.statut === "ouvert" && !inscriptionsCloses(sejour.date_limite_inscription) && phaseInscriptions(sejour.ouverture_inscriptions).phase === "prioritaire" && (
+        <p className="mt-8 inline-flex items-center gap-2 px-3 py-1.5 border border-[#c9a44c]/60 font-body text-[10px] tracking-[0.3em] uppercase text-[#e0c27a]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#e0c27a] animate-pulse" /> Accès prioritaire · ouverture à tous le{" "}
+          {jourAppel(phaseInscriptions(sejour.ouverture_inscriptions).ouvertATous!)}
+        </p>
+      )}
+      {sejour.statut === "ouvert" && !inscriptionsCloses(sejour.date_limite_inscription) && phaseInscriptions(sejour.ouverture_inscriptions).phase === "tous" && (
         <p className="mt-8 inline-flex items-center gap-2 px-3 py-1.5 border border-[#c9a44c]/60 font-body text-[10px] tracking-[0.3em] uppercase text-[#e0c27a]">
           <span className="w-1.5 h-1.5 rounded-full bg-[#e0c27a] animate-pulse" /> Inscriptions ouvertes
           {sejour.date_limite_inscription ? ` jusqu'au ${dateLongue(sejour.date_limite_inscription)}` : " · Places limitées"}
@@ -356,8 +367,18 @@ const AppelCta = ({ sejour }: { sejour: Detail }) => (
         <p className="font-display italic text-xl text-[#f5ead6]">Ce séjour est complet. Les prochaines dates seront annoncées sur la page Séjours.</p>
       ) : inscriptionsCloses(sejour.date_limite_inscription) ? (
         <p className="font-display italic text-xl text-[#f5ead6]">Les inscriptions à ce séjour sont closes. Les prochaines dates seront annoncées sur la page Séjours.</p>
+      ) : phaseInscriptions(sejour.ouverture_inscriptions).phase === "avant" ? (
+        <p className="font-display italic text-xl text-[#f5ead6]">
+          Les inscriptions ouvrent le {jourAppel(sejour.ouverture_inscriptions!)} à {heureAppel(sejour.ouverture_inscriptions!)}, d'abord pour la liste prioritaire.
+        </p>
       ) : (
         <>
+          {phaseInscriptions(sejour.ouverture_inscriptions).phase === "prioritaire" && (
+            <p className="mb-6 font-body text-sm text-[#f5ead6]/85">
+              Pendant {PRIORITE_HEURES} h, les inscriptions sont réservées à la liste prioritaire. Elles ouvrent à tous le{" "}
+              {jourAppel(phaseInscriptions(sejour.ouverture_inscriptions).ouvertATous!)} à {heureAppel(phaseInscriptions(sejour.ouverture_inscriptions).ouvertATous!)}.
+            </p>
+          )}
           <BoutonDore to={`/sejours/${sejour.id}/appel`}>
             <Phone className="w-4 h-4" /> Ça m'intéresse
           </BoutonDore>
