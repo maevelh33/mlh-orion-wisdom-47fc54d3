@@ -13,6 +13,8 @@ import {
   sejourConfirme,
   capaciteChambre,
   dateLongue,
+  emailListe,
+  PRIORITE_HEURES,
   chambreReservee,
   heureAppel,
   jourAppel,
@@ -479,6 +481,13 @@ const Creneaux = () => {
 // ---------------------------------------------------------------------------
 // Contenu d'un séjour
 // ---------------------------------------------------------------------------
+/** Date ISO → valeur d'un champ « datetime-local » (heure locale). */
+const versChampLocal = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+
 const Infos = ({ sejour }: { sejour: SejourRow }) => {
   const queryClient = useQueryClient();
   const saved = {
@@ -496,6 +505,7 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
     date_limite_inscription: sejour.date_limite_inscription ?? "",
     participants_min: sejour.participants_min ? String(sejour.participants_min) : "",
     whatsapp_url: sejour.whatsapp_url ?? "",
+    ouverture_inscriptions: versChampLocal(sejour.ouverture_inscriptions),
   };
   const [form, setForm] = useState(saved);
   const [message, setMessage] = useState<Message>(null);
@@ -527,6 +537,7 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
       date_limite_inscription: form.date_limite_inscription || null,
       participants_min: minimum,
       whatsapp_url: form.whatsapp_url.trim() || null,
+      ouverture_inscriptions: form.ouverture_inscriptions ? new Date(form.ouverture_inscriptions).toISOString() : null,
     });
   };
   const couleurs = form.ambiance.split(",");
@@ -573,6 +584,12 @@ const Infos = ({ sejour }: { sejour: SejourRow }) => {
         </Field>
         <Field label="Premier jour du séjour" hint="Sert au calcul des remboursements en cas d'annulation. Non affiché.">
           <input type="date" value={form.date_debut} onChange={set("date_debut")} className={inputClass} />
+        </Field>
+        <Field
+          label="Ouverture des inscriptions"
+          hint={`Pendant les ${PRIORITE_HEURES} h qui suivent, seule la liste prioritaire peut réserver son appel ; ensuite, tout le monde. Vide : ouvert à tous dès maintenant.`}
+        >
+          <input type="datetime-local" value={form.ouverture_inscriptions} onChange={set("ouverture_inscriptions")} className={inputClass} />
         </Field>
         <Field label="Date limite d'inscription" hint="Affichée sur la page. Le soir de cette date, les appels et les nouvelles réservations ferment.">
           <input type="date" value={form.date_limite_inscription} onChange={set("date_limite_inscription")} className={inputClass} />
@@ -1168,10 +1185,97 @@ const ListeSejours = () => {
   );
 };
 
+/** Liste prioritaire : adresses ajoutées à la main (collées depuis le formulaire), visibles de l'administratrice seule. */
+const ListePrioritaire = () => {
+  const queryClient = useQueryClient();
+  const liste = useTable<{ email: string; ajoute_le: string }>("liste_prioritaire", [], (q) => q.order("ajoute_le", { ascending: false }).order("email"));
+  const [texte, setTexte] = useState("");
+  const [recherche, setRecherche] = useState("");
+  const [ouvert, setOuvert] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin"] });
+  const toutes = liste.data ?? [];
+  const visibles = toutes.filter((l) => l.email.includes(recherche.trim().toLowerCase()));
+
+  const ajouter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const emails = emailListe(texte);
+    if (!emails.length) return setMessage({ tone: "danger", text: "Aucune adresse e-mail reconnue." });
+    const deja = new Set(toutes.map((l) => l.email));
+    const nouvelles = emails.filter((e) => !deja.has(e));
+    const { error } = await supabase!.from("liste_prioritaire").upsert(
+      emails.map((email) => ({ email })),
+      { onConflict: "email", ignoreDuplicates: true },
+    );
+    if (error) return setMessage({ tone: "danger", text: error.message });
+    setTexte("");
+    setMessage({ tone: "success", text: `${nouvelles.length} adresse${nouvelles.length > 1 ? "s" : ""} ajoutée${nouvelles.length > 1 ? "s" : ""}${emails.length > nouvelles.length ? ` (${emails.length - nouvelles.length} déjà dans la liste)` : ""}.` });
+    refresh();
+  };
+
+  const retirer = async (email: string) => {
+    if (!confirm(`Retirer ${email} de la liste prioritaire ?`)) return;
+    await supabase!.from("liste_prioritaire").delete().eq("email", email);
+    refresh();
+  };
+
+  const copier = () =>
+    navigator.clipboard.writeText(toutes.map((l) => l.email).join("\n")).then(() => setMessage({ tone: "success", text: `${toutes.length} adresses copiées.` }));
+
+  return (
+    <Card
+      title={`Liste prioritaire · ${toutes.length}`}
+      intro={
+        <>
+          À l'ouverture de chaque séjour, ces personnes ont {PRIORITE_HEURES} h pour réserver leur appel avant tout le monde (réglez l'ouverture dans les infos du
+          séjour). Si elles ont un compte avec la même adresse, leur espace l'indique.
+        </>
+      }
+    >
+      <form onSubmit={ajouter} className="space-y-3">
+        <Field label="Ajouter des adresses" hint="Collez-en autant que vous voulez : une par ligne, ou séparées par des virgules.">
+          <textarea rows={3} value={texte} onChange={(e) => setTexte(e.target.value)} className={inputClass} placeholder="prenom@example.com" />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <PrimaryButton type="submit">
+            <Plus className="w-4 h-4" /> Ajouter
+          </PrimaryButton>
+          <SecondaryButton type="button" onClick={() => setOuvert((o) => !o)}>
+            {ouvert ? "Masquer la liste" : "Voir la liste"}
+          </SecondaryButton>
+          {toutes.length > 0 && (
+            <SecondaryButton type="button" onClick={copier}>
+              <Copy className="w-4 h-4" /> Copier toutes les adresses
+            </SecondaryButton>
+          )}
+        </div>
+      </form>
+      <Msg message={message} />
+      {ouvert && (
+        <div className="mt-6">
+          <input value={recherche} onChange={(e) => setRecherche(e.target.value)} className={`${inputClass} mb-3`} placeholder="Rechercher une adresse" />
+          <ul className="divide-y divide-border border border-border rounded-sm max-h-80 overflow-y-auto">
+            {visibles.map((l) => (
+              <li key={l.email} className="flex items-center justify-between gap-3 px-4 py-2 font-body text-sm">
+                <span className="truncate text-foreground">{l.email}</span>
+                <IconButton label="Retirer" danger onClick={() => retirer(l.email)}>
+                  <X className="w-4 h-4" />
+                </IconButton>
+              </li>
+            ))}
+            {!visibles.length && <li className="px-4 py-3 font-body text-sm text-muted-foreground">Aucune adresse.</li>}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+};
+
 const AdminSejours = () => (
   <div className="space-y-8">
     <Demandes />
     <Creneaux />
+    <ListePrioritaire />
     <ListeSejours />
   </div>
 );

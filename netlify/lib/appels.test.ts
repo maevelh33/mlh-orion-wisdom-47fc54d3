@@ -42,15 +42,23 @@ it("formatAppel affiche l'heure de Paris", () => {
 });
 
 /** Imitation minimale de Supabase pour les tables utilisées. */
-const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: { code: string; message: string }; statut?: string; dateLimite?: string }) => {
+const fakeDb = (opts: { libres: { id: string; debut: string }[]; insertError?: { code: string; message: string }; statut?: string; dateLimite?: string; ouverture?: string; prioritaires?: string[] }) => {
   const inserted: Record<string, unknown>[] = [];
   const db = {
     rpc: async () => ({ data: opts.libres, error: null }),
     from: (table: string) => {
+      let email = "";
       const q = {
         select: () => q,
-        eq: () => q,
-        maybeSingle: async () => ({ data: table === "sejours" ? { titre: "Séjour dans un Chalet", statut: opts.statut ?? "ouvert", publie: true, date_limite_inscription: opts.dateLimite ?? null } : null }),
+        eq: (_col: string, v: string) => ((email = v), q),
+        maybeSingle: async () => ({
+          data:
+            table === "sejours"
+              ? { titre: "Séjour dans un Chalet", statut: opts.statut ?? "ouvert", publie: true, date_limite_inscription: opts.dateLimite ?? null, ouverture_inscriptions: opts.ouverture ?? null }
+              : table === "liste_prioritaire" && opts.prioritaires?.includes(email)
+                ? { email }
+                : null,
+        }),
         insert: async (row: Record<string, unknown>) => {
           if (opts.insertError) return { error: opts.insertError };
           inserted.push(row);
@@ -96,6 +104,25 @@ describe("enregistrerDemande", () => {
     const { db, inserted } = fakeDb({ libres: [{ id: CRENEAU, debut: "2026-12-05T17:00:00Z" }], dateLimite: "2020-01-15" });
     await expect(enregistrerDemande(db, async () => {}, demande, "https://mlhorion.com")).rejects.toThrow("closes depuis le 15 janvier 2020");
     expect(inserted).toHaveLength(0);
+  });
+
+  it("pendant 48 h après l'ouverture, seule la liste prioritaire peut réserver son appel", async () => {
+    const ouverture = new Date(Date.now() - 3600_000).toISOString();
+    const libres = [{ id: CRENEAU, debut: "2026-12-05T17:00:00Z" }];
+    const refus = fakeDb({ libres, ouverture, prioritaires: [] });
+    await expect(enregistrerDemande(refus.db, async () => {}, demande, "")).rejects.toThrow("réservées à la liste prioritaire");
+    expect(refus.inserted).toHaveLength(0);
+
+    const ok = fakeDb({ libres, ouverture, prioritaires: ["ana@example.com"] });
+    await enregistrerDemande(ok.db, async () => {}, demande, "");
+    expect(ok.inserted).toHaveLength(1);
+
+    // Avant l'ouverture : personne ; 48 h après : tout le monde.
+    const avant = fakeDb({ libres, ouverture: new Date(Date.now() + 3600_000).toISOString(), prioritaires: ["ana@example.com"] });
+    await expect(enregistrerDemande(avant.db, async () => {}, demande, "")).rejects.toThrow("ouvrent le");
+    const apres = fakeDb({ libres, ouverture: new Date(Date.now() - 49 * 3600_000).toISOString() });
+    await enregistrerDemande(apres.db, async () => {}, demande, "");
+    expect(apres.inserted).toHaveLength(1);
   });
 
   it("un e-mail qui échoue ne fait pas échouer la demande", async () => {

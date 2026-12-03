@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Check, Clock, MapPin, MessageCircle, Moon, Phone } from "lucide-react";
+import { CalendarDays, Check, Clock, MapPin, MessageCircle, Moon, Phone, Sparkles } from "lucide-react";
 import FadeIn from "@/components/FadeIn";
-import { dateLongue, heureAppel, jourAppel, prixSejour, type MaReservation, type MesSejours, type MonAppel } from "@/lib/sejours";
+import { PRIORITE_HEURES, dateLongue, heureAppel, jourAppel, prixSejour, type MaReservation, type MesSejours, type MonAppel } from "@/lib/sejours";
 import { supabase } from "@/lib/supabase";
 
 const lienClass =
@@ -214,11 +214,26 @@ const SejoursCard = ({ userId }: { userId: string | undefined }) => {
   });
   const reservations = mes.data?.reservations ?? [];
   const appels = mes.data?.appels ?? [];
-  if (!reservations.length && !appels.length) return null;
+  const prioritaire = mes.data?.prioritaire ?? false;
+  if (!reservations.length && !appels.length && !prioritaire) return null;
 
   return (
     <FadeIn className="mb-16">
       <h2 className="font-body text-xs tracking-[0.3em] uppercase text-bordeaux mb-6">Mes séjours</h2>
+      {prioritaire && (
+        <div className="flex gap-4 p-5 mb-4 bg-[radial-gradient(ellipse_at_center,#7a1f33_0%,#5a1626_55%,#3b0d18_100%)] border border-[#c9a44c]/50 rounded-sm">
+          <Sparkles className="w-5 h-5 text-[#e0c27a] shrink-0 mt-0.5" />
+          <div>
+            <p className="font-display text-xl text-[#f6e3a8]">Vous faites partie de la liste prioritaire</p>
+            <p className="mt-1 font-body text-sm text-[#f5ead6]/85 leading-relaxed">
+              À l'ouverture de chaque séjour, vous avez {PRIORITE_HEURES} h pour réserver votre appel découverte avant tout le monde.{" "}
+              <Link to="/sejours" className="underline underline-offset-2 text-[#f6e3a8] hover:text-white">
+                Voir les séjours
+              </Link>
+            </p>
+          </div>
+        </div>
+      )}
       {reservations.length > 0 && (
         <ul className="space-y-4 mb-4">
           {reservations.map((r) => (

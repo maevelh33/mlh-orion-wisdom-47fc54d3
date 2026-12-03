@@ -135,6 +135,7 @@ describe("réservations de séjour", () => {
 
 describe("espace personnel : mes séjours", () => {
   type Mes = {
+    prioritaire: boolean;
     reservations: { statut: string; token: string | null; paye_cents: number; sejour: { titre: string; confirme: boolean; whatsapp: string | null } }[];
     appels: Record<string, unknown>[];
   };
@@ -167,7 +168,15 @@ describe("espace personnel : mes séjours", () => {
     );
     expect((await mes(LOU)).reservations[0].sejour).toMatchObject({ confirme: true, whatsapp: "https://chat.whatsapp.com/groupe" });
 
-    expect(await mes(CLIENT)).toEqual({ reservations: [], appels: [] });
-    expect(await mes(null)).toEqual({ reservations: [], appels: [] });
+    expect(await mes(CLIENT)).toEqual({ prioritaire: false, reservations: [], appels: [] });
+    expect(await mes(null)).toEqual({ prioritaire: false, reservations: [], appels: [] });
+  });
+
+  it("liste prioritaire : visible de l'administratrice seule, signalée à la personne dans son espace", async () => {
+    await asUser(ADMIN, "insert into public.liste_prioritaire (email) values ('client@example.com')");
+    expect((await mes(CLIENT)).prioritaire).toBe(true);
+    expect(await asUser(CLIENT, "select email from public.liste_prioritaire")).toEqual([]);
+    await expect(asUser(CLIENT, "insert into public.liste_prioritaire (email) values ('moi@example.com')")).rejects.toThrow(/row-level security/);
+    await expect(db.query("insert into public.liste_prioritaire (email) values ('Majuscule@Example.com')")).rejects.toThrow(/check/);
   });
 });

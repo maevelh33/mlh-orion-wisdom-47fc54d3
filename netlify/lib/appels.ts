@@ -1,6 +1,6 @@
 // Séjours Orion : enregistrement d'une demande d'appel découverte (15 minutes, gratuit).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { dateLongue, inscriptionsCloses } from "../../src/lib/sejours";
+import { dateLongue, heureAppel, inscriptionsCloses, jourAppel, phaseInscriptions } from "../../src/lib/sejours";
 import { appelConfirmationEmail, appelNotificationEmail, type AppelResume, type Mailer } from "./email";
 
 export interface DemandeAppel {
@@ -56,10 +56,22 @@ export class DemandeRefusee extends Error {
 /** Enregistre la demande, puis prévient la personne et l'administratrice. */
 export const enregistrerDemande = async (db: SupabaseClient, mailer: Mailer, demande: DemandeAppel, site: string) => {
   // Seuls les séjours aux inscriptions ouvertes acceptent des demandes d'appel.
-  const { data: sejour } = await db.from("sejours").select("titre, statut, publie, date_limite_inscription").eq("id", demande.sejourId).maybeSingle();
+  const { data: sejour } = await db.from("sejours").select("titre, statut, publie, date_limite_inscription, ouverture_inscriptions").eq("id", demande.sejourId).maybeSingle();
   if (!sejour?.publie || sejour.statut !== "ouvert") throw new DemandeRefusee("Les inscriptions à ce séjour ne sont pas ouvertes.", 403);
   if (inscriptionsCloses(sejour.date_limite_inscription))
     throw new DemandeRefusee(`Les inscriptions à ce séjour sont closes depuis le ${dateLongue(sejour.date_limite_inscription)}.`, 403);
+  // Ouverture : d'abord 48 h pour la liste prioritaire, puis pour tout le monde.
+  const { phase, ouvertATous } = phaseInscriptions(sejour.ouverture_inscriptions);
+  if (phase === "avant")
+    throw new DemandeRefusee(`Les inscriptions à ce séjour ouvrent le ${jourAppel(sejour.ouverture_inscriptions)} à ${heureAppel(sejour.ouverture_inscriptions)}.`, 403);
+  if (phase === "prioritaire") {
+    const { data: prioritaire } = await db.from("liste_prioritaire").select("email").eq("email", demande.email.toLowerCase()).maybeSingle();
+    if (!prioritaire)
+      throw new DemandeRefusee(
+        `Pendant 48 h, les inscriptions sont réservées à la liste prioritaire. Elles ouvrent à tous le ${jourAppel(ouvertATous!)} à ${heureAppel(ouvertATous!)}.`,
+        403,
+      );
+  }
   const sejourTitre: string = sejour.titre;
 
   let appelLe: string | null = null;
