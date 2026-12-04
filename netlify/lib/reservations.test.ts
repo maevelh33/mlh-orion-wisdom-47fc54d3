@@ -43,7 +43,7 @@ const deps = (row: ReservationRow) => {
       getReservation: async () => state.row,
       findByPaymentIntent: async (pi) => (pi === state.row.acompte_payment_intent_id || pi === state.row.solde_payment_intent_id ? state.row : null),
       update: async (_id, patch) => (state.row = { ...state.row, ...patch }),
-      getSejourTitre: async () => "Séjour dans un Chalet",
+      getSejour: async () => ({ titre: "Séjour dans un Chalet", date_debut: "2027-03-01" }),
       adminEmails: async () => ["maeve@mlhorion.com"],
     },
     mailer: async (m) => void sent.push(m),
@@ -98,6 +98,9 @@ describe("réservation de séjour", () => {
     expect(state.row).toMatchObject({ statut: "acompte", chambre_nom: "Suite", prix_cents: 159000, montant_paye_cents: 47700, acompte_payment_intent_id: "pi_cs_1" });
     expect(sent.map((m) => m.subject)).toEqual(["Votre place est réservée — Séjour dans un Chalet", "Acompte reçu : Ana Lima — Séjour dans un Chalet"]);
     expect(sent[0].html).toContain("Il restera un solde de");
+    // Date limite du solde (séjour le 1er mars 2027 → 30 jours avant) et paliers d'annulation.
+    expect(sent[0].html).toContain("30 janvier 2027");
+    expect(sent[0].html).toContain("Plus de 45 jours avant le début du séjour : remboursement intégral.");
     expect(sent[0].html.replace(/\s/g, " ")).toContain("1 113 €");
 
     // Stripe renvoie le même événement : rien ne change, aucun e-mail.

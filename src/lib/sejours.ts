@@ -350,16 +350,59 @@ export const capaciteChambre = (c: { places: number | null; prix_duo_cents: numb
 export const chambreReservee = (r: { chambre_nom: string | null; duo?: boolean }) => (r.chambre_nom ? `${r.chambre_nom}${r.duo ? " · Duo" : ""}` : null);
 
 /**
- * Règle d'annulation par le participant (reprise dans les CGV). Pour la changer,
- * modifier ces paliers : ils servent au texte des CGV et au calcul dans l'administration.
+ * Conditions d'annulation par le participant, en jours avant le premier jour du séjour
+ * (date_debut). Ces paliers sont la seule source : les CGV, la FAQ, la page de réservation,
+ * les e-mails et le calcul de l'administration en sont tous tirés.
  */
 export const ANNULATION = {
-  /** Au moins ce nombre de jours avant : tout est remboursé sauf cette part de l'acompte. */
-  joursLongs: 30,
+  /** Plus de ce nombre de jours avant : remboursement intégral. */
+  integralAuDela: 45,
+  /** De ce nombre de jours jusqu'à `integralAuDela` inclus : tout est remboursé sauf cette part de l'acompte. */
+  partielDes: 30,
   partAcompteRetenue: 0.5,
-  /** Entre ces deux seuils : l'acompte est conservé, le solde remboursé. En dessous : rien. */
-  joursCourts: 15,
+  /** De ce nombre de jours jusqu'à `partielDes` (exclu) : l'acompte est conservé, le solde remboursé. En dessous : rien. */
+  acompteConserveDes: 23,
 };
+
+/** Le solde se règle au plus tard ce nombre de jours avant le début ; en deçà, on paie tout à la réservation. */
+export const SOLDE_JOURS_AVANT = 30;
+
+/** Jours entiers entre `aujourdhui` et le premier jour du séjour. */
+export const joursAvant = (dateDebut: string, aujourdhui = new Date()) =>
+  Math.floor((new Date(`${dateDebut}T00:00:00`).getTime() - aujourdhui.getTime()) / 86_400_000);
+
+/** Date limite du solde (aaaa-mm-jj) : 30 jours avant le premier jour du séjour. */
+export const dateLimiteSolde = (dateDebut: string | null) => {
+  if (!dateDebut) return null;
+  const d = new Date(`${dateDebut}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - SOLDE_JOURS_AVANT);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Réservation à moins de 30 jours du début : la totalité se règle en une fois. */
+export const paiementIntegral = (dateDebut: string | null, aujourdhui = new Date()) =>
+  !!dateDebut && joursAvant(dateDebut, aujourdhui) < SOLDE_JOURS_AVANT;
+
+const partRetenue = () => (ANNULATION.partAcompteRetenue === 0.5 ? "la moitié" : `${Math.round(ANNULATION.partAcompteRetenue * 100)} %`);
+
+/** Les quatre paliers d'annulation, rédigés une fois pour tout le site. */
+export const PALIERS_ANNULATION = [
+  `Plus de ${ANNULATION.integralAuDela} jours avant le début du séjour : remboursement intégral.`,
+  `Entre ${ANNULATION.integralAuDela} et ${ANNULATION.partielDes} jours avant : tout est remboursé, sauf ${partRetenue()} de l'acompte.`,
+  `Entre ${ANNULATION.partielDes - 1} et ${ANNULATION.acompteConserveDes} jours avant : l'acompte est conservé, le solde déjà versé est remboursé.`,
+  `${ANNULATION.acompteConserveDes - 1} jours avant ou moins : aucun remboursement (la cession de votre place reste possible).`,
+];
+
+/** Les règles de paiement, rédigées une fois pour tout le site. */
+/** Les paliers en une seule phrase (CGV, FAQ) : « plus de 45 jours avant… ; … ; … ». */
+export const annulationEnPhrase = () =>
+  PALIERS_ANNULATION.map((l) => (l.charAt(0).toLowerCase() + l.slice(1)).replace(/\.$/, "")).join(" ; ") + ".";
+
+export const reglesPaiement = (pourcent: number | string = "30") => [
+  `Acompte de ${pourcent} % à la réservation.`,
+  `Solde à régler au plus tard ${SOLDE_JOURS_AVANT} jours avant le début du séjour.`,
+  `Une réservation faite à moins de ${SOLDE_JOURS_AVANT} jours du début se règle en totalité, en une fois.`,
+];
 
 /** Montant à rembourser si le participant annule à la date `aujourdhui` (null si la date du séjour est inconnue). */
 export const remboursementAnnulation = (
@@ -368,12 +411,13 @@ export const remboursementAnnulation = (
   aujourdhui = new Date(),
 ) => {
   if (!dateDebut) return null;
-  const jours = Math.floor((new Date(`${dateDebut}T00:00:00`).getTime() - aujourdhui.getTime()) / 86_400_000);
-  const paye = r.montant_paye_cents - r.acompte_rembourse_cents - r.solde_rembourse_cents;
+  const jours = joursAvant(dateDebut, aujourdhui);
+  const dejaRembourse = r.acompte_rembourse_cents + r.solde_rembourse_cents;
   const acompte = r.acompte_cents ?? 0;
   let du: number;
-  if (jours >= ANNULATION.joursLongs) du = r.montant_paye_cents - Math.round(acompte * ANNULATION.partAcompteRetenue);
-  else if (jours >= ANNULATION.joursCourts) du = r.montant_paye_cents - acompte;
+  if (jours > ANNULATION.integralAuDela) du = r.montant_paye_cents;
+  else if (jours >= ANNULATION.partielDes) du = r.montant_paye_cents - Math.round(acompte * ANNULATION.partAcompteRetenue);
+  else if (jours >= ANNULATION.acompteConserveDes) du = r.montant_paye_cents - acompte;
   else du = 0;
-  return { jours, montant: Math.max(0, Math.min(paye, du - r.acompte_rembourse_cents - r.solde_rembourse_cents)) };
+  return { jours, montant: Math.max(0, Math.min(r.montant_paye_cents - dejaRembourse, du - dejaRembourse)) };
 };

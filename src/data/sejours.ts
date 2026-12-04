@@ -2,7 +2,7 @@
 // Les séjours eux-mêmes (titres, photos, chambres, prix, activités) se modifient
 // dans l'administration, onglet « Séjours ». La liste ci-dessous ne sert que
 // tant que la base de données n'est pas joignable.
-import { ANNULATION, type SejourCarte } from "@/lib/sejours";
+import { SOLDE_JOURS_AVANT, annulationEnPhrase, type SejourCarte } from "@/lib/sejours";
 
 export const signature = "Séjours, rencontres et conversations dans des lieux d'exception";
 
@@ -89,8 +89,12 @@ export const questions = [
     r: "Le prix dépend du lieu et de la chambre : chambre partagée (la plus accessible), chambre privée ou catégorie VIP. Les tarifs apparaissent sur la page de chaque séjour dès qu'ils sont confirmés.",
   },
   {
+    q: "Comment se passe le paiement ?",
+    r: `Un acompte (30 % du prix, sauf indication contraire sur la page du séjour) réserve votre place. Le solde est à régler au plus tard ${SOLDE_JOURS_AVANT} jours avant le début du séjour : la date exacte est indiquée pour chaque séjour, lors de la réservation. Si vous réservez à moins de ${SOLDE_JOURS_AVANT} jours du début, vous réglez la totalité en une fois.`,
+  },
+  {
     q: "Et si je dois annuler ?",
-    r: `Jusqu'à ${ANNULATION.joursLongs} jours avant le séjour, tout vous est remboursé sauf la moitié de l'acompte ; entre ${ANNULATION.joursLongs} et ${ANNULATION.joursCourts} jours, l'acompte est conservé ; à moins de ${ANNULATION.joursCourts} jours, rien n'est remboursé. Et à tout moment, vous pouvez céder votre place à une personne de votre choix. Si c'est moi qui annule, tout vous est remboursé.`,
+    r: `Les délais se comptent avant le premier jour du séjour : ${annulationEnPhrase()} Si c'est moi qui annule le séjour, tout vous est remboursé.`,
   },
   {
     q: "Et les repas ?",
