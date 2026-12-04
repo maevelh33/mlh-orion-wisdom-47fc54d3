@@ -2,7 +2,7 @@
 // Les passages entre crochets [À COMPLÉTER : …] sont à remplir avant l'ouverture de la boutique.
 import { useLocation } from "react-router-dom";
 import { Eyebrow, PageShell, Title } from "@/shop/ui";
-import { ANNULATION } from "@/lib/sejours";
+import { SOLDE_JOURS_AVANT, annulationEnPhrase } from "@/lib/sejours";
 
 const ToFill = ({ children }: { children: React.ReactNode }) => (
   <mark className="bg-bordeaux/10 text-bordeaux px-1 rounded-sm">[À COMPLÉTER : {children}]</mark>
@@ -95,9 +95,9 @@ const Cgv = () => (
       items={[
         "Réservation : une place ne peut être réservée qu'après un appel découverte gratuit, sur invitation. Le lien de réservation envoyé est personnel et valable 72 heures ; passé ce délai, la place peut être proposée à une autre personne.",
         "Prix : le prix de chaque chambre, par personne et pour l'ensemble du séjour, est indiqué avant le paiement. Les repas et le transport ne sont pas compris.",
-        "Paiement : un acompte (dont le pourcentage est indiqué avant le paiement) réserve la place ; le solde est réglé avant le début du séjour, depuis la page de réservation.",
+        `Paiement : un acompte de 30 % du prix (sauf pourcentage différent indiqué avant le paiement), réglé à la réservation, réserve la place. Le solde est à régler au plus tard ${SOLDE_JOURS_AVANT} jours avant le premier jour du séjour, depuis la page de réservation ; cette date limite est indiquée en toutes lettres pour chaque séjour, avant le paiement et dans les e-mails de confirmation. Une réservation faite à moins de ${SOLDE_JOURS_AVANT} jours du début du séjour se règle en totalité, en une fois.`,
         "Confirmation du séjour : chaque séjour peut avoir une date limite d'inscription et un nombre minimum de participants, indiqués sur sa page et lors de la réservation. Si ce minimum n'est pas atteint à la date limite, le séjour est annulé. Si le séjour est annulé par l'organisatrice, pour cette raison ou une autre, toutes les sommes versées sont intégralement remboursées.",
-        `Annulation par le participant : jusqu'à ${ANNULATION.joursLongs} jours avant le début du séjour, les sommes versées sont remboursées, à l'exception de la moitié de l'acompte ; entre ${ANNULATION.joursLongs} et ${ANNULATION.joursCourts} jours avant, l'acompte est conservé et le solde éventuellement versé est remboursé ; à moins de ${ANNULATION.joursCourts} jours, aucune somme n'est remboursée.`,
+        `Annulation par le participant (délais comptés en jours avant le premier jour du séjour) : ${annulationEnPhrase()}`,
         "Cession : le participant peut à tout moment céder sa place à une autre personne, sans frais, après un appel découverte avec celle-ci.",
         "Chaque participant s'engage à respecter la charte du séjour (écoute, respect, discrétion). Un manquement grave peut entraîner l'exclusion du séjour, sans remboursement.",
       ]}

@@ -5,7 +5,7 @@ import { BedDouble, CalendarDays, Check, Crown, Lock, MapPin, MessageCircle, Use
 import FadeIn from "@/components/FadeIn";
 import { BoutonDore, CeintureOrion, Visuel, texteDore } from "@/components/SejoursDecor";
 import { callApi } from "@/lib/api";
-import { ANNULATION, dateLongue, lignes, prixSejour } from "@/lib/sejours";
+import { PALIERS_ANNULATION, SOLDE_JOURS_AVANT, dateLongue, lignes, prixSejour } from "@/lib/sejours";
 import { photoUrl } from "@/lib/sejoursPhotos";
 import { Notice, PageShell } from "@/shop/ui";
 
@@ -32,6 +32,8 @@ interface Vue {
     date_limite_inscription: string | null;
     participants_min: number | null;
     inscriptions_closes: boolean;
+    date_limite_solde: string | null;
+    paiement_integral: boolean;
   };
   chambres: ChambreDispo[];
   reservation: { groupe: string | null; confirme: boolean; chambre: string | null; prix_cents: number | null; acompte_cents: number | null; paye_cents: number; solde_cents: number } | null;
@@ -44,12 +46,27 @@ const expireDans = (iso: string) => {
   return heures >= 24 ? `${Math.floor(heures / 24)} j ${heures % 24} h` : `${heures} h`;
 };
 
+/** « au plus tard le 30 janvier 2027 », ou le délai en jours si la date de début n'est pas encore fixée. */
+const echeanceSolde = (sejour: Vue["sejour"]) =>
+  sejour.date_limite_solde ? `au plus tard le ${dateLongue(sejour.date_limite_solde)}` : `au plus tard ${SOLDE_JOURS_AVANT} jours avant le début du séjour`;
+
 const Conditions = ({ pourcent, sejour }: { pourcent: number; sejour: Vue["sejour"] }) => (
   <ul className="space-y-1.5 font-body text-xs leading-relaxed text-muted-foreground">
-    <li>· Acompte de {pourcent} % pour réserver votre place, solde à régler avant le séjour.</li>
+    {sejour.paiement_integral ? (
+      <li>· Le séjour commence dans moins de {SOLDE_JOURS_AVANT} jours : la totalité se règle en une fois, à la réservation.</li>
+    ) : (
+      <li>
+        · Acompte de {pourcent} % à la réservation ; solde à régler <strong className="font-medium text-foreground">{echeanceSolde(sejour)}</strong>
+        {sejour.date_limite_solde ? ` (${SOLDE_JOURS_AVANT} jours avant le début du séjour)` : ""}.
+      </li>
+    )}
     <li>
-      · Annulation de votre part : tout est remboursé sauf la moitié de l'acompte jusqu'à {ANNULATION.joursLongs} jours avant ; l'acompte est conservé
-      entre {ANNULATION.joursLongs} et {ANNULATION.joursCourts} jours ; aucun remboursement à moins de {ANNULATION.joursCourts} jours.
+      · Annulation de votre part :
+      <ul className="mt-1 ml-3 space-y-0.5">
+        {PALIERS_ANNULATION.map((l) => (
+          <li key={l}>– {l}</li>
+        ))}
+      </ul>
     </li>
     <li>· Vous pouvez à tout moment céder votre place à une personne de votre choix, après un appel avec elle.</li>
     {sejour.participants_min ? (
@@ -183,6 +200,9 @@ const SejourReservation = () => {
                 ["Prix du séjour", reservation.prix_cents != null ? prixSejour(reservation.prix_cents) : "—"],
                 ["Déjà réglé", prixSejour(reservation.paye_cents)],
                 ["Reste à régler", prixSejour(reservation.solde_cents)],
+                ...(etat === "acompte" && reservation.solde_cents > 0
+                  ? [["Solde à régler", echeanceSolde(sejour)]]
+                  : []),
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 py-3">
                   <dt className="text-muted-foreground">{k}</dt>
@@ -245,8 +265,9 @@ const SejourReservation = () => {
         {entete}
         <h2 className="font-display text-3xl text-foreground mb-2">Bienvenue, {prenom}</h2>
         <p className="font-body text-base text-muted-foreground mb-2 max-w-2xl">
-          Choisissez votre chambre, puis réglez l'acompte de {sejour.acompte_pourcent} % qui réserve votre place. Le solde se règle plus tard, depuis
-          cette même page.
+          {sejour.paiement_integral
+            ? `Choisissez votre chambre, puis réglez votre séjour : comme il commence dans moins de ${SOLDE_JOURS_AVANT} jours, la totalité se règle en une fois.`
+            : `Choisissez votre chambre, puis réglez l'acompte de ${sejour.acompte_pourcent} % qui réserve votre place. Le solde est à régler ${echeanceSolde(sejour)}, depuis cette même page.`}
         </p>
         <p className="inline-flex items-center gap-2 font-body text-xs text-bordeaux mb-10">
           <Lock className="w-3.5 h-3.5" /> Lien personnel, valable encore {expireDans(vue.data.expire_le)}
@@ -315,7 +336,7 @@ const SejourReservation = () => {
                   )}
                   <div className="mt-auto pt-3 border-t border-border">
                     <p className="font-display text-2xl text-foreground">{prixSejour(c.prix_cents)}</p>
-                    <p className="font-body text-xs text-muted-foreground">par personne · acompte {prixSejour(c.acompte_cents)}</p>
+                    <p className="font-body text-xs text-muted-foreground">par personne{sejour.paiement_integral ? "" : ` · acompte ${prixSejour(c.acompte_cents)}`}</p>
                     {c.prix_duo_cents != null && (
                       <p className="mt-2 font-body text-sm text-foreground/80">
                         <span className="text-[10px] tracking-[0.25em] uppercase text-[#a8853a] mr-2">Offre Duo</span>
@@ -372,7 +393,7 @@ const SejourReservation = () => {
           </label>
           {erreur && <Notice tone="danger">{erreur}</Notice>}
           <BoutonDore onClick={payer} disabled={!pret || envoi}>
-            {envoi ? "Redirection…" : choisie ? `Payer l'acompte · ${prixSejour(acompteAPayer)}` : "Choisissez une chambre"}
+            {envoi ? "Redirection…" : choisie ? `${sejour.paiement_integral ? "Régler le séjour" : "Payer l'acompte"} · ${prixSejour(acompteAPayer)}` : "Choisissez une chambre"}
           </BoutonDore>
           <p className="flex items-center gap-2 font-body text-xs text-muted-foreground">
             <Lock className="w-3.5 h-3.5" /> Paiement sécurisé par Stripe

@@ -102,15 +102,44 @@ describe("réservation", () => {
     expect(chambreReservee({ chambre_nom: "Suite", duo: false })).toBe("Suite");
   });
 
-  it("règle d'annulation par paliers", async () => {
-    const { remboursementAnnulation } = await import("./sejours");
+  it("règle d'annulation : 4 paliers (45 / 30 / 23 jours)", async () => {
+    const { remboursementAnnulation, PALIERS_ANNULATION } = await import("./sejours");
+    const debut = "2027-03-01";
+    // `n` jours entiers avant le premier jour du séjour.
+    const avant = (n: number) => new Date(new Date(`${debut}T00:00:00`).getTime() - n * 86_400_000 - 3600_000);
     const r = { acompte_cents: 30000, montant_paye_cents: 100000, acompte_rembourse_cents: 0, solde_rembourse_cents: 0 };
-    const le = (iso: string) => new Date(`${iso}T12:00:00`);
+    const montant = (n: number, x = r) => remboursementAnnulation(x, debut, avant(n))!.montant;
+
     expect(remboursementAnnulation(r, null)).toBeNull();
-    expect(remboursementAnnulation(r, "2027-02-12", le("2027-01-01"))).toEqual({ jours: 41, montant: 85000 }); // tout sauf la moitié de l'acompte
-    expect(remboursementAnnulation(r, "2027-02-12", le("2027-01-25"))).toEqual({ jours: 17, montant: 70000 }); // le solde
-    expect(remboursementAnnulation(r, "2027-02-12", le("2027-02-01"))).toEqual({ jours: 10, montant: 0 });
-    // Seul l'acompte payé, annulation tôt : la moitié de l'acompte revient.
-    expect(remboursementAnnulation({ ...r, montant_paye_cents: 30000 }, "2027-02-12", le("2027-01-01"))!.montant).toBe(15000);
+    expect(remboursementAnnulation(r, debut, avant(46))).toEqual({ jours: 46, montant: 100000 }); // plus de 45 jours : tout
+    expect(montant(45)).toBe(85000); // de 45 à 30 jours : tout sauf la moitié de l'acompte
+    expect(montant(30)).toBe(85000);
+    expect(montant(29)).toBe(70000); // de 29 à 23 jours : l'acompte est conservé
+    expect(montant(23)).toBe(70000);
+    expect(montant(22)).toBe(0); // 22 jours ou moins : rien
+    expect(montant(0)).toBe(0);
+    // Seul l'acompte payé : la moitié revient entre 45 et 30 jours, rien ensuite.
+    const acompteSeul = { ...r, montant_paye_cents: 30000 };
+    expect(montant(40, acompteSeul)).toBe(15000);
+    expect(montant(25, acompteSeul)).toBe(0);
+    // Ce qui a déjà été remboursé est déduit.
+    expect(montant(46, { ...r, solde_rembourse_cents: 70000 })).toBe(30000);
+
+    expect(PALIERS_ANNULATION).toEqual([
+      "Plus de 45 jours avant le début du séjour : remboursement intégral.",
+      "Entre 45 et 30 jours avant : tout est remboursé, sauf la moitié de l'acompte.",
+      "Entre 29 et 23 jours avant : l'acompte est conservé, le solde déjà versé est remboursé.",
+      "22 jours avant ou moins : aucun remboursement (la cession de votre place reste possible).",
+    ]);
+  });
+
+  it("solde 30 jours avant ; paiement intégral en deçà", async () => {
+    const { dateLimiteSolde, paiementIntegral } = await import("./sejours");
+    expect(dateLimiteSolde(null)).toBeNull();
+    expect(dateLimiteSolde("2027-03-01")).toBe("2027-01-30");
+    expect(dateLimiteSolde("2027-02-12")).toBe("2027-01-13");
+    expect(paiementIntegral(null)).toBe(false);
+    expect(paiementIntegral("2027-03-01", new Date("2027-01-29T12:00:00"))).toBe(false); // 30 jours avant
+    expect(paiementIntegral("2027-03-01", new Date("2027-01-30T12:00:00"))).toBe(true); // 29 jours avant
   });
 });

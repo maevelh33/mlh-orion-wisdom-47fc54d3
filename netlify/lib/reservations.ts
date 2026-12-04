@@ -6,11 +6,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   acompteDe,
   capaciteChambre,
+  dateLimiteSolde,
   dateLongue,
   inscriptionsCloses,
   participantsInscrits,
   sejourConfirme,
   chambreReservee,
+  paiementIntegral,
   placesPrises,
   prixSejour,
   VALIDITE_INVITATION_HEURES,
@@ -94,6 +96,9 @@ const chambresDisponibles = async (db: SupabaseClient, sejour: SejourInfos) => {
   const chambres = await one<ChambreInfos[]>(db.from("sejour_chambres").select("*").eq("sejour_id", sejour.id).order("position"));
   const reservations = await reservationsDe(db, sejour.id);
   const prises = placesPrises(reservations);
+  // Moins de 30 jours avant le début : la totalité se règle à la réservation.
+  const integral = paiementIntegral(sejour.date_debut);
+  const premierPaiement = (prix: number) => (integral ? prix : acompteDe(prix, sejour.acompte_pourcent));
   return chambres
     .filter((c) => c.confirmee && c.prix_cents != null)
     .map((c) => ({
@@ -105,10 +110,10 @@ const chambresDisponibles = async (db: SupabaseClient, sejour: SejourInfos) => {
       avantages: c.avantages,
       photo_path: c.photo_path,
       prix_cents: c.prix_cents!,
-      acompte_cents: acompteDe(c.prix_cents!, sejour.acompte_pourcent),
+      acompte_cents: premierPaiement(c.prix_cents!),
       // Offre Duo : prix total pour deux personnes, qui occupent deux places.
       prix_duo_cents: c.prix_duo_cents,
-      acompte_duo_cents: c.prix_duo_cents != null ? acompteDe(c.prix_duo_cents, sejour.acompte_pourcent) : null,
+      acompte_duo_cents: c.prix_duo_cents != null ? premierPaiement(c.prix_duo_cents) : null,
       places_restantes: Math.max(0, capaciteChambre(c) - (prises.get(c.id) ?? 0)),
     }));
 };
@@ -144,6 +149,8 @@ export const voirReservation = async (db: SupabaseClient, token: string) => {
       date_limite_inscription: sejour.date_limite_inscription,
       participants_min: sejour.participants_min,
       inscriptions_closes: inscriptionsCloses(sejour.date_limite_inscription) || !!sejour.annule_le,
+      date_limite_solde: dateLimiteSolde(sejour.date_debut),
+      paiement_integral: paiementIntegral(sejour.date_debut),
     },
     chambres: etat === "choisir" ? await chambresDisponibles(db, sejour) : [],
     reservation:
@@ -191,7 +198,7 @@ export const buildSejourCheckoutParams = (opts: {
           currency: "eur",
           unit_amount: montant,
           product_data: {
-            name: `${part === "acompte" ? "Acompte" : "Solde"} — ${sejourTitre}`,
+            name: `${part === "solde" ? "Solde" : montant >= prix ? "Paiement intégral" : "Acompte"} — ${sejourTitre}`,
             description: duo
               ? `${chambre.nom} · Duo · prix total ${prixSejour(prix)} pour deux personnes`
               : `${chambre.nom} · prix total ${prixSejour(prix)} par personne`,
@@ -265,16 +272,23 @@ export const payerReservation = async (
 const adminEmails = async (db: SupabaseClient) =>
   ((await one<{ email: string }[]>(db.from("profiles").select("email").eq("is_admin", true))) ?? []).map((a) => a.email);
 
-const resume = (r: ReservationRow, sejourTitre: string, site: string): ReservationResume => ({
+type SejourResume = Pick<SejourInfos, "titre" | "date_debut">;
+
+const resume = (r: ReservationRow, sejour: SejourResume, site: string): ReservationResume => {
+  const limite = dateLimiteSolde(sejour.date_debut);
+  return {
   prenom: r.prenom,
   email: r.email,
-  sejourTitre,
+  sejourTitre: sejour.titre,
   lien: lienReservation(site, r.token),
   chambre: chambreReservee(r),
   acompte: r.acompte_cents != null ? prixSejour(r.acompte_cents) : undefined,
   solde: r.prix_cents != null ? prixSejour(Math.max(0, r.prix_cents - r.montant_paye_cents)) : undefined,
   total: r.prix_cents != null ? prixSejour(r.prix_cents) : undefined,
-});
+  soldeAvant: limite ? dateLongue(limite) : undefined,
+  paiementIntegral: paiementIntegral(sejour.date_debut),
+  };
+};
 
 /**
  * Invitation après l'appel (action de l'administratrice) : crée la réservation, ou renouvelle
@@ -308,7 +322,7 @@ export const inviterAReserver = async (db: SupabaseClient, mailer: Mailer, deman
         .single(),
     );
   }
-  await mailer(sejourInvitationEmail(resume(reservation, sejour.titre, site), site));
+  await mailer(sejourInvitationEmail(resume(reservation, sejour, site), site));
   return { lien: lienReservation(site, token), expire_le };
 };
 
@@ -317,7 +331,7 @@ export const demanderSolde = async (db: SupabaseClient, mailer: Mailer, reservat
   const r = await one<ReservationRow | null>(db.from("sejour_reservations").select("*").eq("id", reservationId).maybeSingle());
   if (!r || r.statut !== "acompte") throw new ReservationRefusee("Aucun solde à demander pour cette réservation.");
   const sejour = await sejourDe(db, r.sejour_id);
-  await mailer(sejourSoldeDemandeEmail(resume(r, sejour?.titre ?? "Séjour Orion", site), site));
+  await mailer(sejourSoldeDemandeEmail(resume(r, sejour ?? { titre: "Séjour Orion", date_debut: null }, site), site));
   await one(db.from("sejour_reservations").update({ solde_demande_le: new Date().toISOString() }).eq("id", r.id));
   return { envoye: r.email };
 };
@@ -329,7 +343,7 @@ export const envoyerGroupe = async (db: SupabaseClient, mailer: Mailer, sejourId
   if (!sejour.whatsapp_url) throw new ReservationRefusee("Ajoutez d'abord le lien du groupe WhatsApp dans les infos du séjour.");
   const reservations = await one<ReservationRow[]>(db.from("sejour_reservations").select("*").eq("sejour_id", sejourId).in("statut", ["acompte", "payee"]));
   if (!sejourConfirme(sejour, participantsInscrits(reservations))) throw new ReservationRefusee("Le séjour n'est pas encore confirmé (minimum de participants non atteint).");
-  const results = await Promise.allSettled(reservations.map((r) => mailer(sejourGroupeEmail({ ...resume(r, sejour.titre, site), whatsapp: sejour.whatsapp_url! }, site))));
+  const results = await Promise.allSettled(reservations.map((r) => mailer(sejourGroupeEmail({ ...resume(r, sejour, site), whatsapp: sejour.whatsapp_url! }, site))));
   return { envoyes: results.filter((x) => x.status === "fulfilled").length, total: reservations.length };
 };
 
@@ -363,7 +377,7 @@ export const annulerSejour = async (db: SupabaseClient, stripe: Stripe, mailer: 
     await one(db.from("sejour_reservations").update({ statut: "annulee" }).eq("id", r.id));
     if (r.statut !== "invitee") {
       rembourses++;
-      await mailer(sejourAnnuleEmail({ ...resume(r, sejour.titre, site), rembourse: rembourse > 0 ? prixSejour(rembourse) : undefined }, site)).catch(
+      await mailer(sejourAnnuleEmail({ ...resume(r, sejour, site), rembourse: rembourse > 0 ? prixSejour(rembourse) : undefined }, site)).catch(
         (e) => erreurs.push(`e-mail à ${r.email} non envoyé : ${e instanceof Error ? e.message : String(e)}`),
       );
     }
@@ -379,7 +393,7 @@ export interface SejourRepo {
   getReservation: (id: string) => Promise<ReservationRow | null>;
   findByPaymentIntent: (pi: string) => Promise<ReservationRow | null>;
   update: (id: string, patch: Partial<ReservationRow>) => Promise<ReservationRow>;
-  getSejourTitre: (id: string) => Promise<string>;
+  getSejour: (id: string) => Promise<SejourResume>;
   adminEmails: () => Promise<string[]>;
 }
 
@@ -431,8 +445,7 @@ export const handleSejourSession = async (event: Stripe.Event, deps: SejourDeps)
         };
   const updated = await deps.repo.update(r.id, patch as Partial<ReservationRow>);
 
-  const titre = await deps.repo.getSejourTitre(updated.sejour_id);
-  const infos = resume(updated, titre, deps.site);
+  const infos = resume(updated, await deps.repo.getSejour(updated.sejour_id), deps.site);
   // Paiement d'une réservation annulée entre-temps : on prévient l'administratrice.
   const alerte = r.statut === "annulee" ? "Attention : cette réservation était annulée. Vérifiez-la, et remboursez si besoin." : undefined;
   const envois = [
@@ -456,9 +469,9 @@ export const handleSejourRefund = async (charge: Stripe.Charge, deps: SejourDeps
   const avant = r[champ];
   if (avant === charge.amount_refunded) return "déjà enregistré";
   const updated = await deps.repo.update(r.id, { [champ]: charge.amount_refunded } as Partial<ReservationRow>);
-  const titre = await deps.repo.getSejourTitre(updated.sejour_id);
+  const sejour = await deps.repo.getSejour(updated.sejour_id);
   await deps
-    .mailer(sejourRemboursementEmail({ ...resume(updated, titre, deps.site), rembourse: prixSejour(charge.amount_refunded - avant) }, deps.site))
+    .mailer(sejourRemboursementEmail({ ...resume(updated, sejour, deps.site), rembourse: prixSejour(charge.amount_refunded - avant) }, deps.site))
     .catch((e) => deps.log("e-mail de remboursement (séjour) non envoyé", e));
   return `réservation ${updated.id} : remboursement enregistré`;
 };
@@ -468,6 +481,7 @@ export const supabaseSejourRepo = (db: SupabaseClient): SejourRepo => ({
   findByPaymentIntent: (pi) =>
     one(db.from("sejour_reservations").select("*").or(`acompte_payment_intent_id.eq.${pi},solde_payment_intent_id.eq.${pi}`).maybeSingle()),
   update: (id, patch) => one(db.from("sejour_reservations").update(patch).eq("id", id).select("*").single()),
-  getSejourTitre: async (id) => (await one<{ titre: string } | null>(db.from("sejours").select("titre").eq("id", id).maybeSingle()))?.titre ?? "Séjour Orion",
+  getSejour: async (id) =>
+    (await one<SejourResume | null>(db.from("sejours").select("titre, date_debut").eq("id", id).maybeSingle())) ?? { titre: "Séjour Orion", date_debut: null },
   adminEmails: () => adminEmails(db),
 });

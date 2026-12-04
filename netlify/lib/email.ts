@@ -1,5 +1,6 @@
 import type { Course, Enrollment } from "../../src/lib/course";
 import { de, formatLabel, formatPrice, type Order, type Product } from "../../src/lib/shop";
+import { PALIERS_ANNULATION, SOLDE_JOURS_AVANT } from "../../src/lib/sejours";
 import { requireEnv } from "./env";
 
 export interface Email {
@@ -313,10 +314,22 @@ export interface ReservationResume {
   solde?: string;
   total?: string;
   rembourse?: string;
+  /** Date limite du solde, en toutes lettres (30 jours avant le début du séjour). */
+  soldeAvant?: string;
+  /** Réservation à moins de 30 jours du début : tout se règle en une fois. */
+  paiementIntegral?: boolean;
 }
 
 const RESERVATION_NOTE = "Vous recevez cet e-mail au sujet de votre réservation pour un Séjour Orion.";
 const minuscule = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const fort = (t: string) => `<strong style="color:${C.ink}">${esc(t)}</strong>`;
+const echeanceSolde = (r: ReservationResume) =>
+  r.soldeAvant ? `au plus tard le ${fort(r.soldeAvant)} (${SOLDE_JOURS_AVANT} jours avant le début du séjour)` : `au plus tard ${SOLDE_JOURS_AVANT} jours avant le début du séjour`;
+/** Conditions d'annulation, générées depuis ANNULATION (identiques aux CGV et à la FAQ). */
+const conditionsAnnulation = (site: string) =>
+  p(`<strong style="color:${C.ink}">Conditions d'annulation</strong>`) +
+  `<ul style="margin:-8px 0 16px;padding-left:20px">${PALIERS_ANNULATION.map((l) => `<li style="margin:0 0 4px">${esc(l)}</li>`).join("")}</ul>` +
+  p(`Si c'est moi qui annule le séjour, tout vous est remboursé. Détails dans les <a href="${site}/cgv" style="color:${C.bordeaux}">conditions générales de vente</a>.`);
 
 export const sejourInvitationEmail = (r: ReservationResume, site: string): Email => ({
   to: r.email,
@@ -326,9 +339,14 @@ export const sejourInvitationEmail = (r: ReservationResume, site: string): Email
     [
       p(`Bonjour ${esc(r.prenom)},`),
       p(`Merci pour notre échange. J'ai le plaisir de vous proposer une place pour le <strong style="color:${C.ink}">${esc(minuscule(r.sejourTitre))}</strong>.`),
-      p("Sur votre page personnelle, vous choisissez votre chambre parmi celles encore disponibles, puis vous réglez l'acompte qui bloque votre place. Le solde se règle plus tard, depuis la même page."),
+      p(
+        r.paiementIntegral
+          ? `Sur votre page personnelle, vous choisissez votre chambre parmi celles encore disponibles. Le séjour commençant dans moins de ${SOLDE_JOURS_AVANT} jours, la totalité se règle en une fois, à la réservation.`
+          : `Sur votre page personnelle, vous choisissez votre chambre parmi celles encore disponibles, puis vous réglez l'acompte qui bloque votre place. Le solde est à régler ${echeanceSolde(r)}, depuis la même page.`,
+      ),
       p(`<strong style="color:${C.ink}">Ce lien est réservé à vous et valable 72 heures.</strong> Passé ce délai, la place est proposée à une autre personne.`),
       `<p style="margin:24px 0">${button(r.lien, "Choisir ma chambre")}</p>`,
+      conditionsAnnulation(site),
       p("Une question ? Répondez simplement à cet e-mail."),
     ].join(""),
     site,
@@ -344,9 +362,10 @@ export const sejourAcompteEmail = (r: ReservationResume, site: string): Email =>
     [
       p(`Bonjour ${esc(r.prenom)},`),
       p(`J'ai bien reçu votre acompte de <strong style="color:${C.ink}">${esc(r.acompte ?? "")}</strong> : votre place pour le ${esc(minuscule(r.sejourTitre))} est réservée${r.chambre ? `, en <strong style="color:${C.ink}">${esc(r.chambre)}</strong>` : ""}.`),
-      p(`Il restera un solde de <strong style="color:${C.ink}">${esc(r.solde ?? "")}</strong>, à régler depuis votre page de réservation. Je vous enverrai un rappel le moment venu.`),
+      p(`Il restera un solde de ${fort(r.solde ?? "")}, à régler ${echeanceSolde(r)}, depuis votre page de réservation. Je vous enverrai un rappel le moment venu.`),
       `<p style="margin:24px 0">${button(r.lien, "Ma réservation")}</p>`,
       p(`Vous retrouvez aussi tout votre séjour (paiements, confirmation, groupe des participants) dans <a href="${site}/compte" style="color:${C.bordeaux}">votre espace</a>, en vous connectant avec cette adresse e-mail.`),
+      conditionsAnnulation(site),
       p("Je me réjouis de vous accueillir."),
     ].join(""),
     site,
@@ -361,7 +380,7 @@ export const sejourSoldeDemandeEmail = (r: ReservationResume, site: string): Ema
     "Le solde de votre séjour",
     [
       p(`Bonjour ${esc(r.prenom)},`),
-      p(`Le ${esc(minuscule(r.sejourTitre))} approche ! Il reste à régler le solde de <strong style="color:${C.ink}">${esc(r.solde ?? "")}</strong> pour finaliser votre réservation.`),
+      p(`Le ${esc(minuscule(r.sejourTitre))} approche ! Il reste à régler le solde de ${fort(r.solde ?? "")}, ${echeanceSolde(r)}, pour finaliser votre réservation.`),
       `<p style="margin:24px 0">${button(r.lien, "Régler le solde")}</p>`,
       p("Une question ? Répondez simplement à cet e-mail."),
     ].join(""),
@@ -377,9 +396,10 @@ export const sejourPayeEmail = (r: ReservationResume, site: string): Email => ({
     "Tout est réglé",
     [
       p(`Bonjour ${esc(r.prenom)},`),
-      p(`J'ai bien reçu le solde de votre séjour. Votre réservation${r.chambre ? ` en ${esc(r.chambre)}` : ""} est entièrement réglée (${esc(r.total ?? "")} au total).`),
+      p(`J'ai bien reçu votre paiement. Votre réservation${r.chambre ? ` en ${esc(r.chambre)}` : ""} est entièrement réglée (${esc(r.total ?? "")} au total).`),
       p("Vous recevrez avant le départ toutes les informations pratiques et l'accès au groupe privé."),
       `<p style="margin:24px 0">${button(r.lien, "Ma réservation")}</p>`,
+      conditionsAnnulation(site),
     ].join(""),
     site,
     RESERVATION_NOTE,
