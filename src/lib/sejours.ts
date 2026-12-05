@@ -291,6 +291,7 @@ export interface MaReservation {
     lieu: string | null;
     dates: string | null;
     date_limite_inscription: string | null;
+    date_debut: string | null;
     participants_min: number | null;
     annule: boolean;
     confirme: boolean;

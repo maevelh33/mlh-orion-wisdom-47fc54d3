@@ -144,7 +144,7 @@ describe("espace personnel : mes séjours", () => {
   it("montre ses réservations et ses appels, jamais le suivi privé ni le groupe avant confirmation", async () => {
     const LOU = "00000000-0000-0000-0000-0000000000e1";
     await db.query(`insert into auth.users (id, email) values ($1, 'lou@example.com')`, [LOU]);
-    await db.query("update public.sejours set participants_min = 3, whatsapp_url = 'https://chat.whatsapp.com/groupe' where id = 'chalet'");
+    await db.query("update public.sejours set participants_min = 3, whatsapp_url = 'https://chat.whatsapp.com/groupe', date_debut = '2027-03-01' where id = 'chalet'");
     await db.query(
       `insert into public.appel_demandes (sejour_id, prenom, nom, email, telephone, statut, notes, appel_le) values
         ('chalet', 'Lou', 'L', 'LOU@example.com', '0600000002', 'non_retenu', 'note privée', now() - interval '1 day'),
@@ -157,7 +157,7 @@ describe("espace personnel : mes séjours", () => {
 
     const avant = await mes(LOU);
     expect(avant.reservations).toHaveLength(1);
-    expect(avant.reservations[0]).toMatchObject({ statut: "acompte", paye_cents: 20700, sejour: { titre: "Séjour dans un Chalet", confirme: false, whatsapp: null } });
+    expect(avant.reservations[0]).toMatchObject({ statut: "acompte", paye_cents: 20700, sejour: { titre: "Séjour dans un Chalet", date_debut: "2027-03-01", confirme: false, whatsapp: null } });
     expect(avant.appels).toEqual([expect.objectContaining({ sejour_id: "lyon", etat: "prevu" })]);
     expect(JSON.stringify(avant)).not.toMatch(/non_retenu|note privée|0600000002/);
 
