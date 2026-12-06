@@ -1,12 +1,8 @@
 // Mentions légales, conditions générales de vente et politique de confidentialité.
-// Les passages entre crochets [À COMPLÉTER : …] sont à remplir avant l'ouverture de la boutique.
+// Restent à ajouter : identité légale et SIRET, adresse, régime de TVA, médiateur de la consommation.
 import { useLocation } from "react-router-dom";
 import { Eyebrow, PageShell, Title } from "@/shop/ui";
 import { SOLDE_JOURS_AVANT, annulationEnPhrase } from "@/lib/sejours";
-
-const ToFill = ({ children }: { children: React.ReactNode }) => (
-  <mark className="bg-bordeaux/10 text-bordeaux px-1 rounded-sm">[À COMPLÉTER : {children}]</mark>
-);
 
 const H = ({ children }: { children: React.ReactNode }) => (
   <h2 className="font-display text-2xl text-foreground mt-12 mb-4">{children}</h2>
@@ -26,9 +22,7 @@ const Mentions = () => (
   <>
     <H>Éditrice du site</H>
     <P>
-      Maëve Orion — <ToFill>nom légal, statut (ex. micro-entreprise), numéro SIRET</ToFill>
-      <br />
-      Adresse : <ToFill>adresse postale ou de domiciliation</ToFill>
+      Maëve Orion
       <br />
       Contact : {CONTACT}
       <br />
@@ -66,7 +60,7 @@ const Cgv = () => (
     </P>
     <H>2. Prix et paiement</H>
     <P>
-      Les prix sont indiqués en euros, toutes taxes comprises <ToFill>ou « TVA non applicable, art. 293 B du CGI » si vous êtes en franchise de TVA</ToFill>.
+      Les prix sont indiqués en euros, toutes taxes comprises.
       Les frais de port du livre papier sont indiqués avant le paiement et ajoutés au total. Le paiement s'effectue en ligne par l'intermédiaire de
       Stripe, de façon sécurisée ; aucune donnée bancaire n'est conservée par le site. La commande est confirmée par e-mail une fois le paiement
       accepté.
@@ -117,11 +111,9 @@ const Cgv = () => (
       Les remboursements sont effectués sur le moyen de paiement utilisé, via Stripe (pour les Séjours Orion, selon l'article 6). Un ebook ou une formation remboursés ne sont plus
       accessibles dans l'espace client.
     </P>
-    <H>9. Réclamations et médiation</H>
+    <H>9. Réclamations</H>
     <P>
-      Pour toute question ou réclamation : {CONTACT}. En cas de litige non résolu, vous pouvez recourir gratuitement au médiateur de la
-      consommation : <ToFill>nom et site du médiateur auquel vous adhérez (obligatoire pour vendre à des particuliers)</ToFill>. Vous pouvez
-      aussi utiliser la plateforme européenne de règlement des litiges en ligne.
+      Pour toute question ou réclamation : {CONTACT}.
     </P>
     <H>10. Droit applicable</H>
     <P>Les présentes conditions sont soumises au droit français.</P>
