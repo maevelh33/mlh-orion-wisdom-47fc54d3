@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Check, Clock, MapPin, MessageCircle, Moon, Phone, Sparkles } from "lucide-react";
 import FadeIn from "@/components/FadeIn";
-import { PRIORITE_HEURES, dateLongue, heureAppel, jourAppel, prixSejour, type MaReservation, type MesSejours, type MonAppel } from "@/lib/sejours";
+import { PRIORITE_HEURES, SOLDE_JOURS_AVANT, dateLimiteSolde, dateLongue, heureAppel, jourAppel, prixSejour, type MaReservation, type MesSejours, type MonAppel } from "@/lib/sejours";
 import { supabase } from "@/lib/supabase";
 
 const lienClass =
@@ -58,6 +58,7 @@ const CarteReservation = ({ r }: { r: MaReservation }) => {
   const expiree = r.statut === "invitee" && new Date(r.expire_le) < new Date();
   const reste = r.prix_cents != null ? Math.max(0, r.prix_cents - r.paye_cents) : 0;
   const lien = r.token ? `/sejours/reserver/${r.token}` : null;
+  const limiteSolde = dateLimiteSolde(s.date_debut);
   const etiquette =
     s.annule || r.statut === "annulee" ? (
       <Etiquette>Annulé</Etiquette>
@@ -85,6 +86,9 @@ const CarteReservation = ({ r }: { r: MaReservation }) => {
           ],
           ["Déjà réglé", prixSejour(r.paye_cents)],
           ...(r.statut === "acompte" ? [["Reste à régler", prixSejour(reste)] as [string, string]] : []),
+          ...(r.statut === "acompte" && reste > 0 && !s.annule
+            ? [["Solde à régler", limiteSolde ? `au plus tard le ${dateLongue(limiteSolde)}` : `au plus tard ${SOLDE_JOURS_AVANT} jours avant le séjour`] as [string, string]]
+            : []),
           ...(r.rembourse_cents > 0 ? [["Remboursé", prixSejour(r.rembourse_cents)] as [string, string]] : []),
         ];
 
@@ -130,7 +134,7 @@ const CarteReservation = ({ r }: { r: MaReservation }) => {
             {lignes.map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 py-2.5">
                 <dt className="text-muted-foreground">{k}</dt>
-                <dd className={`text-right ${k === "Reste à régler" ? "text-bordeaux font-medium" : "text-foreground"}`}>{v}</dd>
+                <dd className={`text-right ${k === "Reste à régler" || k === "Solde à régler" ? "text-bordeaux font-medium" : "text-foreground"}`}>{v}</dd>
               </div>
             ))}
           </dl>
