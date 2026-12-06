@@ -1,4 +1,4 @@
-import { Youtube, Instagram, BookOpen, Calendar, Heart, Sparkles, GraduationCap, ArrowRight } from "lucide-react";
+import { Youtube, Instagram, Twitch, BookOpen, Calendar, Heart, Sparkles, GraduationCap, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import FadeIn from "@/components/FadeIn";
 import Trailer from "@/components/Trailer";
@@ -11,6 +11,7 @@ const externalLinks = [
   { icon: Youtube, label: "YouTube", desc: "Philosophie, psychologie, littérature", href: "https://www.youtube.com/@mlhorion", external: true },
   { icon: Instagram, label: "Instagram", desc: "Réflexions & coulisses", href: "https://www.instagram.com/mlh.orion", external: true },
   { icon: TikTok, label: "TikTok", desc: "Vidéos courtes", href: "https://www.tiktok.com/@mlhorion", external: true },
+  { icon: Twitch, label: "Twitch", desc: "Lives & échanges", href: "https://www.twitch.tv/mlhorion", external: true },
   { icon: Heart, label: "Ko-fi", desc: "Me soutenir par un don", href: "https://ko-fi.com/mlhorion", external: true },
 ];
 
@@ -118,9 +119,9 @@ const ServicesSection = () => {
         </FadeIn>
 
         {/* Other links */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {externalLinks.map((link, i) => (
-            <FadeIn key={link.label} delay={0.25 + i * 0.08}>
+            <FadeIn key={link.label} delay={0.25 + i * 0.08} className="sm:last:col-span-2 lg:last:col-span-1">
               <a
                 href={link.href}
                 target="_blank"
