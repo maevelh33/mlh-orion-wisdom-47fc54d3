@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, BedDouble, CalendarDays, Crown, MapPin, Phone, Users, X } from "lucide-react";
 import Navbar from "@/components/Navbar";
@@ -30,6 +30,41 @@ const parDefaut = (id: string | undefined): Detail | null => {
   const carte = sejoursParDefaut.find((s) => s.id === id);
   return carte ? { ...carte, presentation: "", lieu: null, dates: null, date_limite_inscription: null, participants_min: null, ouverture_inscriptions: null, photos: [], chambres: [], activites: [] } : null;
 };
+
+/** On peut réserver son appel maintenant (y compris pendant l'accès prioritaire : la page d'appel vérifie la liste). */
+const appelPossible = (sejour: Detail) =>
+  sejour.statut === "ouvert" && !inscriptionsCloses(sejour.date_limite_inscription) && phaseInscriptions(sejour.ouverture_inscriptions).phase !== "avant";
+
+const lienAppel = (sejour: Detail) => `/sejours/${sejour.id}/appel`;
+
+/** Relance au fil de la page : une phrase et le bouton d'appel. */
+const RelanceAppel = ({ sejour, question, fond = "bg-background" }: { sejour: Detail; question: string; fond?: string }) =>
+  appelPossible(sejour) ? (
+    <section className={`px-6 pb-16 md:pb-24 ${fond}`}>
+      <FadeIn className="max-w-2xl mx-auto text-center border-y border-[#c9a44c]/40 py-8 md:py-10">
+        <p className="font-display italic text-xl md:text-2xl text-foreground">{question}</p>
+        <p className="mt-2 mb-6 font-body text-sm text-muted-foreground">Réservez un appel découverte : 15 minutes, gratuit et sans engagement.</p>
+        <BoutonDore to={lienAppel(sejour)}>
+          <Phone className="w-4 h-4" /> Réserver mon appel gratuit
+        </BoutonDore>
+      </FadeIn>
+    </section>
+  ) : null;
+
+/** Bouton flottant : visible pendant la lecture, caché sur le haut de page et sur l'appel final. */
+const AppelFlottant = ({ sejour, visible }: { sejour: Detail; visible: boolean }) =>
+  appelPossible(sejour) ? (
+    <Link
+      to={lienAppel(sejour)}
+      aria-hidden={!visible}
+      tabIndex={visible ? 0 : -1}
+      className={`fixed z-40 bottom-4 right-4 left-4 sm:left-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-[#c9a44c] text-[#2b0a12] font-body text-[11px] tracking-[0.2em] uppercase shadow-[0_10px_30px_rgba(43,10,18,0.35)] hover:bg-[#e0c27a] transition-all duration-300 ${
+        visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4 pointer-events-none"
+      }`}
+    >
+      <Phone className="w-4 h-4" /> Appel gratuit · 15 min
+    </Link>
+  ) : null;
 
 const Hero = ({ sejour }: { sejour: Detail }) => (
   <section className={`relative overflow-hidden ${fondBordeaux} px-6 pt-32 pb-20 md:pt-40 md:pb-28`}>
@@ -78,6 +113,14 @@ const Hero = ({ sejour }: { sejour: Detail }) => (
           <span className="w-1.5 h-1.5 rounded-full bg-[#e0c27a] animate-pulse" /> Inscriptions ouvertes
           {sejour.date_limite_inscription ? ` jusqu'au ${dateLongue(sejour.date_limite_inscription)}` : " · Places limitées"}
         </p>
+      )}
+      {appelPossible(sejour) && (
+        <div className="mt-10">
+          <BoutonDore to={lienAppel(sejour)}>
+            <Phone className="w-4 h-4" /> Réserver mon appel gratuit
+          </BoutonDore>
+          <p className="mt-3 font-body text-[11px] tracking-[0.2em] uppercase text-[#f5ead6]/70">15 minutes · sans engagement</p>
+        </div>
       )}
       {sejour.statut === "complet" && (
         <p className="mt-8 inline-block px-3 py-1.5 border border-[#c9a44c]/60 font-body text-[10px] tracking-[0.3em] uppercase text-[#e0c27a]">Complet</p>
@@ -379,7 +422,7 @@ const AppelCta = ({ sejour }: { sejour: Detail }) => (
               {jourAppel(phaseInscriptions(sejour.ouverture_inscriptions).ouvertATous!)} à {heureAppel(phaseInscriptions(sejour.ouverture_inscriptions).ouvertATous!)}.
             </p>
           )}
-          <BoutonDore to={`/sejours/${sejour.id}/appel`}>
+          <BoutonDore to={lienAppel(sejour)}>
             <Phone className="w-4 h-4" /> Ça m'intéresse
           </BoutonDore>
           {(sejour.date_limite_inscription || sejour.participants_min) && (
@@ -404,6 +447,25 @@ const SejourDetail = () => {
   const query = useSejour(id);
   const sejour = supabase ? query.data : parDefaut(id);
   const [photo, setPhoto] = useState<PhotoPublique | null>(null);
+  // Le bouton flottant apparaît une fois le haut de page passé, et s'efface sur l'appel final.
+  const haut = useRef<HTMLDivElement>(null);
+  const fin = useRef<HTMLDivElement>(null);
+  const [vus, setVus] = useState({ haut: true, fin: false });
+  useEffect(() => {
+    if (!haut.current || !fin.current) return;
+    const obs = new IntersectionObserver((entrees) =>
+      setVus((v) => {
+        const n = { ...v };
+        for (const e of entrees)
+          // « fin » reste vrai une fois l'appel final atteint ou dépassé (pied de page).
+          n[e.target === haut.current ? "haut" : "fin"] = e.isIntersecting || (e.target === fin.current && e.boundingClientRect.top < 0);
+        return n;
+      }),
+    );
+    obs.observe(haut.current);
+    obs.observe(fin.current);
+    return () => obs.disconnect();
+  }, [sejour]);
 
   useEffect(() => {
     if (sejour) document.title = `${sejour.titre} — Séjours Orion | MLH.ORION`;
@@ -422,17 +484,24 @@ const SejourDetail = () => {
             Aperçu administratrice : inscriptions fermées. Les visiteurs ne voient ni cette page ni le bouton d'appel.
           </p>
         )}
-        <Hero sejour={sejour} />
+        <div ref={haut}>
+          <Hero sejour={sejour} />
+        </div>
         <Galerie sejour={sejour} ouvrir={setPhoto} />
         <Presentation sejour={sejour} />
+        <RelanceAppel sejour={sejour} question="Ce lieu vous appelle ?" />
         <Programme sejour={sejour} />
         <Chambres sejour={sejour} />
+        {sejour.chambres.length > 0 && <RelanceAppel sejour={sejour} question="Une chambre vous intéresse ?" />}
         <section className="px-6 pb-20 md:pb-28 bg-background">
           <Inclus />
         </section>
-        <AppelCta sejour={sejour} />
+        <div ref={fin}>
+          <AppelCta sejour={sejour} />
+        </div>
       </main>
       <Footer />
+      {sejour.statut !== "envisage" && <AppelFlottant sejour={sejour} visible={!vus.haut && !vus.fin && !photo} />}
       {photo && <Visionneuse photos={sejour.photos} photo={photo} fermer={() => setPhoto(null)} changer={setPhoto} />}
     </div>
   );
