@@ -36,6 +36,7 @@ export const MIGRATIONS = [
   "20261204000000_mes_sejours.sql",
   "20261205000000_liste_prioritaire.sql",
   "20261206000000_solde_espace_personnel.sql",
+  "20261214000000_chambres_completes.sql",
 ];
 
 export const startDatabase = async () => {

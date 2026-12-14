@@ -14,7 +14,7 @@ type Detail = {
   lieu: string | null;
   dates: string | null;
   photos: { path: string; confirmee: boolean; legende: string | null }[];
-  chambres: { nom: string; vip: boolean; confirmee: boolean; prix_cents: number | null; prix_duo_cents: number | null; description: string | null }[];
+  chambres: { nom: string; vip: boolean; complete: boolean; confirmee: boolean; prix_cents: number | null; prix_duo_cents: number | null; description: string | null }[];
   activites: { moment: string; titre: string | null; confirmee: boolean }[];
 };
 
@@ -125,6 +125,36 @@ describe("réservations de séjour", () => {
     expect(await asUser(ADMIN, "select prenom from public.sejour_reservations")).toHaveLength(2);
     await expect(asUser(NOUVEAU, "update public.sejour_reservations set statut = 'payee'")).resolves.toEqual([]);
     expect((await db.query<{ statut: string }>("select statut from public.sejour_reservations where prenom = 'Nina'")).rows[0].statut).toBe("invitee");
+  });
+
+  it("une chambre est complète si elle est cochée, ou si toutes ses places sont réservées", async () => {
+    const chambre = async (nom: string) => (await detail(null, "chalet"))!.chambres.find((c) => c.nom === nom)!;
+    const [{ id }] = (
+      await db.query<{ id: string }>(
+        `insert into public.sejour_chambres (sejour_id, position, nom, places, prix_cents, confirmee) values ('chalet', 9, 'Chambre test', 2, 100000, true) returning id`,
+      )
+    ).rows;
+    expect((await chambre("Chambre test")).complete).toBe(false);
+
+    // Seule l'administratrice peut la marquer complète.
+    await asUser(CLIENT, `update public.sejour_chambres set complete = true where id = $1`, [id]);
+    expect((await chambre("Chambre test")).complete).toBe(false);
+    await asUser(ADMIN, `update public.sejour_chambres set complete = true where id = $1`, [id]);
+    expect((await chambre("Chambre test")).complete).toBe(true);
+
+    // Sans la case : complète dès que ses deux places sont payées (un duo compte pour deux).
+    await db.query(`update public.sejour_chambres set complete = false where id = $1`, [id]);
+    await db.query(
+      `insert into public.sejour_reservations (sejour_id, email, prenom, nom, token, expire_le, chambre_id, statut, duo)
+       values ('chalet', 'duo@example.com', 'Duo', 'D', 'tok-duo-00000000000000000000', now() + interval '3 days', $1, 'invitee', true)`,
+      [id],
+    );
+    expect((await chambre("Chambre test")).complete).toBe(false);
+    await db.query(`update public.sejour_reservations set statut = 'acompte' where email = 'duo@example.com'`);
+    expect((await chambre("Chambre test")).complete).toBe(true);
+
+    await db.query(`delete from public.sejour_reservations where email = 'duo@example.com'`);
+    await db.query(`delete from public.sejour_chambres where id = $1`, [id]);
   });
 
   it("acompte de 30 % par défaut, réglable entre 1 et 100 %", async () => {

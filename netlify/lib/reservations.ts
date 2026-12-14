@@ -67,6 +67,8 @@ interface ChambreInfos {
   prix_duo_cents: number | null;
   places: number | null;
   confirmee: boolean;
+  /** Marquée complète dans l'administration (absente tant que la migration n'est pas passée). */
+  complete?: boolean;
   position: number;
 }
 
@@ -114,7 +116,8 @@ const chambresDisponibles = async (db: SupabaseClient, sejour: SejourInfos) => {
       // Offre Duo : prix total pour deux personnes, qui occupent deux places.
       prix_duo_cents: c.prix_duo_cents,
       acompte_duo_cents: c.prix_duo_cents != null ? premierPaiement(c.prix_duo_cents) : null,
-      places_restantes: Math.max(0, capaciteChambre(c) - (prises.get(c.id) ?? 0)),
+      // Une chambre marquée complète n'est plus proposée, même s'il reste des places.
+      places_restantes: c.complete ? 0 : Math.max(0, capaciteChambre(c) - (prises.get(c.id) ?? 0)),
     }));
 };
 
