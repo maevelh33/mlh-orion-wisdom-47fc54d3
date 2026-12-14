@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Crown, ExternalLink, Eye, EyeOff, ImagePlus, Mail, Phone, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Crown, ExternalLink, Ban, Eye, EyeOff, ImagePlus, Mail, Phone, Plus, Trash2, X } from "lucide-react";
 import { callApi } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { photoUrl } from "@/lib/sejoursPhotos";
@@ -88,6 +88,27 @@ const Confirme = ({ value, onChange }: { value: boolean; onChange: (v: boolean) 
   >
     {value ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
     {value ? "Confirmé" : "Flouté"}
+  </button>
+);
+
+/** Chambre complète : bandeau « Complet » sur le site et plus de réservation possible. */
+const Complete = ({ value, pleine, onChange }: { value: boolean; pleine: boolean; onChange: (v: boolean) => void }) => (
+  <button
+    type="button"
+    onClick={() => onChange(!value)}
+    title={
+      value
+        ? "Affichée « Complet » sur le site, plus réservable. Cliquer pour la rouvrir."
+        : pleine
+          ? "Toutes les places sont réservées : déjà affichée « Complet » sur le site."
+          : "Cliquer pour la marquer complète sur le site."
+    }
+    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border font-body text-[11px] tracking-[0.1em] uppercase transition-colors ${
+      value ? "border-bordeaux/40 text-bordeaux bg-bordeaux/10" : "border-border text-muted-foreground bg-muted/50"
+    }`}
+  >
+    <Ban className="w-3.5 h-3.5" />
+    {value ? "Complète" : pleine ? "Pleine" : "Disponible"}
   </button>
 );
 
@@ -795,6 +816,11 @@ const ChambreEditeur = ({ chambre, index, liste, prises }: { chambre: ChambreRow
           </span>
           {dirty && <span className="ml-3 font-body text-xs text-bordeaux">non enregistré</span>}
         </button>
+        <Complete
+          value={chambre.complete}
+          pleine={prises >= capaciteChambre(chambre)}
+          onChange={(v) => update({ complete: v }, v ? "Chambre affichée « Complet » sur le site." : "Chambre de nouveau disponible.")}
+        />
         <Confirme value={chambre.confirmee} onChange={(v) => update({ confirmee: v }, v ? "Chambre visible sur le site." : "Chambre floutée.")} />
         <span className="flex">
           <IconButton label="Monter" disabled={index === 0} onClick={() => deplacer("sejour_chambres", liste, index, -1).then(refresh)}>

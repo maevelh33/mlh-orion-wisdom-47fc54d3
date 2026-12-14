@@ -279,15 +279,24 @@ const Programme = ({ sejour }: { sejour: Detail }) => {
 const CarteChambre = ({ chambre, ambiance }: { chambre: ChambrePublique; ambiance: string[] }) => {
   const vip = chambre.vip;
   const ok = chambre.confirmee;
+  const complete = !!chambre.complete;
   const avantages = lignes(chambre.avantages);
   return (
     <article
-      className={`flex flex-col overflow-hidden rounded-sm ${
+      className={`relative flex flex-col overflow-hidden rounded-sm ${
         vip ? `${fondBordeaux} border border-[#c9a44c]/50 text-[#f5ead6] shadow-xl` : "bg-background border border-border"
       }`}
     >
       <div className="relative">
-        <Visuel src={photoUrl(chambre.photo_path)} confirmee={ok} ambiance={ambiance} alt={chambre.nom} className="h-44" />
+        <div className={complete ? "grayscale-[60%] opacity-80" : ""}>
+          <Visuel src={photoUrl(chambre.photo_path)} confirmee={ok} ambiance={ambiance} alt={chambre.nom} className="h-44" />
+        </div>
+        {complete && (
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 py-2.5 bg-[#2b0a12]/85 backdrop-blur-[2px] border-y border-[#c9a44c]/60 text-center">
+            <p className="font-body text-xs tracking-[0.4em] uppercase text-[#f6e3a8]">Complet</p>
+            <p className="font-display italic text-sm text-[#f5ead6]/80">Cette chambre n'est plus disponible</p>
+          </div>
+        )}
         {!ok && (
           <span className="absolute top-3 left-3">
             <PastilleConfirmer />
@@ -326,7 +335,7 @@ const CarteChambre = ({ chambre, ambiance }: { chambre: ChambrePublique; ambianc
             ))}
           </ul>
         )}
-        <div className={`mt-auto pt-4 border-t ${vip ? "border-[#c9a44c]/30" : "border-border"}`}>
+        <div className={`mt-auto pt-4 border-t ${vip ? "border-[#c9a44c]/30" : "border-border"} ${complete ? "opacity-60" : ""}`}>
           <p className={`font-display text-3xl font-light ${vip ? "text-[#f6e3a8]" : "text-foreground"}`}>
             {ok && chambre.prix_cents != null ? prixSejour(chambre.prix_cents) : <Floute>0 000 €</Floute>}
           </p>
@@ -492,7 +501,7 @@ const SejourDetail = () => {
         <RelanceAppel sejour={sejour} question="Ce lieu vous appelle ?" />
         <Programme sejour={sejour} />
         <Chambres sejour={sejour} />
-        {sejour.chambres.length > 0 && <RelanceAppel sejour={sejour} question="Une chambre vous intéresse ?" />}
+        {sejour.chambres.some((c) => !c.complete) && <RelanceAppel sejour={sejour} question="Une chambre vous intéresse ?" />}
         <section className="px-6 pb-20 md:pb-28 bg-background">
           <Inclus />
         </section>

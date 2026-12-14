@@ -37,6 +37,8 @@ export interface ChambrePublique {
   /** Prix total pour deux personnes (offre Duo), ou null si la chambre n'en propose pas. */
   prix_duo_cents: number | null;
   places: number | null;
+  /** Complète : cochée dans l'administration, ou toutes ses places réservées. */
+  complete?: boolean;
 }
 
 export interface ActivitePublique {
@@ -106,6 +108,8 @@ export interface ChambreRow {
   places: number | null;
   photo_path: string | null;
   confirmee: boolean;
+  /** Marquée complète par l'administratrice : plus proposée à la réservation. */
+  complete: boolean;
 }
 export interface ActiviteRow {
   id: string;
