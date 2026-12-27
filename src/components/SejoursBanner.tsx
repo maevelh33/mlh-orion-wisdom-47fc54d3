@@ -24,8 +24,6 @@ const SejoursBanner = () => (
           <p className="font-display italic text-lg md:text-2xl text-[#f5ead6] max-w-xl mx-auto mb-3">{signature}</p>
           <p className="font-body text-xs md:text-sm leading-relaxed text-[#f5ead6]/70 mb-9">
             Petits groupes · Aucun prérequis
-            <br />
-            Premier séjour : hiver 2027
           </p>
           <span className="inline-flex items-center gap-3 whitespace-nowrap font-body text-[11px] md:text-sm tracking-[0.15em] sm:tracking-[0.25em] uppercase px-6 sm:px-8 py-4 bg-[#c9a44c] text-[#2b0a12] group-hover:bg-[#e0c27a] transition-colors">
             Découvrir les séjours
