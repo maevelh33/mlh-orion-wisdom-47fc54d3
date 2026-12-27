@@ -122,9 +122,9 @@ const Compte = () => {
         </FadeIn>
       )}
 
-      <SejoursCard userId={userId} />
-
       <Library orders={orders.data ?? []} products={products} loading={orders.isLoading} />
+
+      <SejoursCard userId={userId} />
 
       <CourseCard userId={userId} />
 
