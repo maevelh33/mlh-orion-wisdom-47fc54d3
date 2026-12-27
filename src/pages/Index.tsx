@@ -15,9 +15,9 @@ const Index = () => {
     <div className="min-h-screen">
       <Navbar />
       <HeroSection />
-      <SejoursBanner />
       <HybrisBanner />
       <BooksSection />
+      <SejoursBanner />
       <MetisBanner />
       <ServicesSection />
       <AboutSection />

@@ -6,7 +6,7 @@ import { signature } from "@/data/sejours";
 
 /** Bandeau de l'accueil qui mène à la page Séjours Orion. */
 const SejoursBanner = () => (
-  <section className="px-4 md:px-6 pt-16 md:pt-24 bg-background">
+  <section className="px-4 md:px-6 py-16 md:py-24 bg-background">
     <FadeIn className="max-w-6xl mx-auto">
       <Link
         to="/sejours"
