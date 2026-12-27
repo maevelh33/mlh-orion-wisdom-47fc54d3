@@ -12,22 +12,22 @@ const HybrisBanner = () => {
           className="group block relative overflow-hidden rounded-lg shadow-2xl border border-bordeaux/20 bg-black"
         >
           {/* Background image */}
-          {/* Téléphone : image en fond ; tablette : dans la moitié droite, à côté du texte ; grand écran : bannière large */}
-          <div className="absolute inset-0 md:left-1/2 lg:left-0">
+          {/* Téléphone : image sous le texte ; tablette : dans la moitié droite, à côté du texte ; grand écran : bannière large */}
+          <div className="absolute inset-x-0 bottom-0 h-72 md:h-auto md:top-0 md:left-1/2 lg:left-0">
             <picture>
               <source media="(min-width: 1024px)" srcSet={banner} />
               <img
                 src={bannerTall}
                 alt=""
-                className="w-full h-full object-contain object-bottom md:object-cover md:object-center lg:object-[78%_50%] transition-transform duration-[1500ms] group-hover:scale-105"
+                className="w-full h-full object-contain md:object-cover md:object-center lg:object-[78%_50%] transition-transform duration-[1500ms] group-hover:scale-105"
               />
             </picture>
             {/* Dark overlay for text legibility on the left */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black via-black/75 to-black/20 md:bg-gradient-to-r md:from-black/90 md:via-black/50 md:to-transparent" />
+            <div className="hidden md:block absolute inset-0 bg-gradient-to-r md:from-black/90 md:via-black/50 md:to-transparent" />
           </div>
 
           {/* Content */}
-          <div className="relative z-10 grid md:grid-cols-2 gap-6 p-8 md:p-14 lg:p-20 min-h-[420px] md:min-h-[480px]">
+          <div className="relative z-10 grid md:grid-cols-2 gap-6 p-8 pb-64 md:p-14 lg:p-20 min-h-[420px] md:min-h-[480px]">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
