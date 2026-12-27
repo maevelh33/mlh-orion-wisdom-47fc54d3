@@ -17,23 +17,23 @@
   "pages": {
     "/": {
       "title": "Maëve Orion — Autrice, philosophe et créatrice YouTube | MLH.ORION",
-      "description": "Maëve Orion, autrice de Chaton et Hybris, philosophe et créatrice de la chaîne YouTube MLH.ORION. Philosophie, psychologie, littérature, formation d'écriture et appels personnalisés.",
+      "description": "Maëve Orion, autrice de L'orpheline et Hybris, philosophe et créatrice de la chaîne YouTube MLH.ORION. Philosophie, psychologie, littérature, formation d'écriture et appels personnalisés.",
       "image": "/og/accueil.jpg",
       "imageAlt": "Une bibliothèque baroque aux plafonds peints"
     },
     "/livres": {
-      "title": "Livres de Maëve Orion — Chaton, Hybris | MLH.ORION",
-      "description": "Les romans de Maëve Orion : Chaton, en cours de réédition et en précommande en ebook, et Hybris, son nouveau roman en précommande.",
+      "title": "Livres de Maëve Orion — L'orpheline, Hybris | MLH.ORION",
+      "description": "Les romans de Maëve Orion : L'orpheline, en cours de réédition et en précommande en ebook, et Hybris, son nouveau roman en précommande.",
       "image": "/og/hybris.jpg",
       "imageAlt": "Couverture du roman Hybris"
     },
-    "/livres/chaton": {
-      "title": "Chaton — roman de Maëve Orion | MLH.ORION",
-      "description": "Aline, dix-sept ans, fuit sa famille d'accueil et croise Sergueï, lié à la Bratva. Chaton, roman de Maëve Orion, est en cours de réédition.",
-      "image": "/og/chaton.jpg",
-      "imageAlt": "Couverture du roman Chaton",
+    "/livres/l-orpheline": {
+      "title": "L'orpheline — roman de Maëve Orion | MLH.ORION",
+      "description": "Aline, dix-sept ans, fuit sa famille d'accueil et croise Sergueï, lié à la Bratva. L'orpheline, roman de Maëve Orion, est en cours de réédition.",
+      "image": "/og/l-orpheline.jpg",
+      "imageAlt": "Couverture du roman L'orpheline",
       "book": {
-        "name": "Chaton"
+        "name": "L'orpheline"
       }
     },
     "/livres/hybris": {
@@ -52,11 +52,11 @@
       "image": "/og/hybris.jpg",
       "imageAlt": "Couverture du roman Hybris"
     },
-    "/livres/chaton/precommander": {
-      "title": "Précommander Chaton en ebook | MLH.ORION",
-      "description": "Précommandez Chaton, le roman de Maëve Orion, en ebook (12,50 €) : vous le lirez dans votre espace dès sa réédition.",
-      "image": "/og/chaton.jpg",
-      "imageAlt": "Couverture du roman Chaton"
+    "/livres/l-orpheline/precommander": {
+      "title": "Précommander L'orpheline en ebook | MLH.ORION",
+      "description": "Précommandez L'orpheline, le roman de Maëve Orion, en ebook (12,50 €) : vous le lirez dans votre espace dès sa réédition.",
+      "image": "/og/l-orpheline.jpg",
+      "imageAlt": "Couverture du roman L'orpheline"
     },
     "/formation": {
       "title": "Formation « Écrire un livre de A à Z » — Maëve Orion | MLH.ORION",

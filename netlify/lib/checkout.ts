@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import type { Course } from "../../src/lib/course";
-import { EU_COUNTRIES, priceFor, shippingFor, type Format, type Product, type ShippingZone } from "../../src/lib/shop";
+import { bookPath, EU_COUNTRIES, priceFor, shippingFor, type Format, type Product, type ShippingZone } from "../../src/lib/shop";
 
 export class CheckoutError extends Error {}
 
@@ -46,7 +46,7 @@ export const buildCheckoutParams = ({ product, format, zone, customer, siteUrl }
     client_reference_id: customer?.id,
     customer_email: customer?.email,
     success_url: `${siteUrl}/compte?commande={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${siteUrl}/livres/${product.id}/precommander?annule=1`,
+    cancel_url: `${siteUrl}${bookPath(product.id)}/precommander?annule=1`,
     custom_text: {
       submit: { message: `En validant, vous acceptez les conditions générales de vente : ${siteUrl}/cgv` },
     },

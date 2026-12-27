@@ -1,5 +1,5 @@
 import type { Course, Enrollment } from "../../src/lib/course";
-import { de, formatLabel, formatPrice, type Order, type Product } from "../../src/lib/shop";
+import { bookPath, de, formatLabel, formatPrice, type Order, type Product } from "../../src/lib/shop";
 import { PALIERS_ANNULATION, SOLDE_JOURS_AVANT } from "../../src/lib/sejours";
 import { requireEnv } from "./env";
 
@@ -106,7 +106,7 @@ export const paymentFailedEmail = (order: Order, product: Product, site: string)
     greeting(order) +
       p(`Votre banque a refusé le paiement de votre commande ${de(`<strong>${esc(product.title)}</strong>`)} (${formatLabel(order.format).toLowerCase()}). Aucune somme n'a été prélevée.`) +
       p("Vous pouvez recommencer quand vous le souhaitez :") +
-      `<p style="text-align:center;margin:28px 0 8px">${button(`${site}/livres/${product.id}/precommander`, "Réessayer")}</p>`,
+      `<p style="text-align:center;margin:28px 0 8px">${button(`${site}${bookPath(product.id)}/precommander`, "Réessayer")}</p>`,
     site,
   ),
 });

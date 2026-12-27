@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayStatus, formatPrice, grantsEbook } from "./shop";
+import { bookIdFromPath, bookPath, displayStatus, formatPrice, grantsEbook } from "./shop";
 
 describe("displayStatus", () => {
   const preorder = { ebook_status: "preorder" as const };
@@ -41,6 +41,14 @@ it("formatPrice affiche les prix à la française", () => {
 it("élide « de » devant une voyelle ou un h muet", async () => {
   const { de } = await import("./shop");
   expect(de("Hybris")).toBe("d'Hybris");
-  expect(de("Chaton")).toBe("de Chaton");
+  expect(de("L'orpheline")).toBe("de L'orpheline");
   expect(de("<strong>Hybris</strong>")).toBe("d'<strong>Hybris</strong>");
+});
+
+it("adresse des livres : L'orpheline garde l'identifiant « chaton », l'ancienne adresse reste reconnue", () => {
+  expect(bookPath("chaton")).toBe("/livres/l-orpheline");
+  expect(bookPath("hybris")).toBe("/livres/hybris");
+  expect(bookIdFromPath("l-orpheline")).toBe("chaton");
+  expect(bookIdFromPath("chaton")).toBe("chaton");
+  expect(bookIdFromPath("hybris")).toBe("hybris");
 });

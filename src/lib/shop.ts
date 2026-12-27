@@ -64,8 +64,21 @@ export const EU_COUNTRIES = [
 export const formatPrice = (cents: number, currency = "eur") =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
 
-/** « de » élidé devant une voyelle ou un h muet : « d'Hybris », « de Chaton ». */
+/** « de » élidé devant une voyelle ou un h muet : « d'Hybris », « de L'orpheline ». */
 export const de = (word: string) => (/^[aeiouyhàâéèêëîïôûù]/i.test(word.replace(/^<[^>]+>/, "")) ? `d'${word}` : `de ${word}`);
+
+/**
+ * Adresse publique d'un livre, quand elle diffère de son identifiant dans la base.
+ * « L'orpheline » s'appelait « Chaton » : l'identifiant « chaton » reste celui des commandes
+ * déjà passées ; seuls le titre et l'adresse ont changé (ancienne adresse redirigée, netlify.toml).
+ */
+const ADRESSES: Record<string, string> = { chaton: "l-orpheline" };
+
+/** Page d'un livre à partir de son identifiant : « chaton » → /livres/l-orpheline. */
+export const bookPath = (id: string) => `/livres/${ADRESSES[id] ?? id}`;
+
+/** Identifiant du livre à partir de l'adresse (l'ancienne reste reconnue). */
+export const bookIdFromPath = (slug: string) => Object.keys(ADRESSES).find((id) => ADRESSES[id] === slug) ?? slug;
 
 export const formatLabel = (format: Format) => (format === "ebook" ? "Ebook" : "Livre papier");
 

@@ -5,7 +5,7 @@ import { Bell, BookOpen, ExternalLink, LogOut, Package } from "lucide-react";
 import FadeIn from "@/components/FadeIn";
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
-import { displayStatus, formatLabel, formatPrice } from "@/lib/shop";
+import { bookPath, displayStatus, formatLabel, formatPrice } from "@/lib/shop";
 import { useMyOrders, useNotifications, useProducts } from "@/shop/useShop";
 import { Eyebrow, formatDate, Notice, SecondaryButton, StatusBadge, Title } from "@/shop/ui";
 import { PageShell } from "@/shop/ui";
@@ -159,7 +159,7 @@ const Compte = () => {
                       <p className="font-body text-xs text-muted-foreground mt-1">Dédicace pour : {o.dedication}</p>
                     )}
                     {o.status === "failed" && (
-                      <Link to={`/livres/${o.product_id}/precommander`} className="inline-block mt-2 font-body text-xs text-bordeaux underline underline-offset-2">
+                      <Link to={`${bookPath(o.product_id)}/precommander`} className="inline-block mt-2 font-body text-xs text-bordeaux underline underline-offset-2">
                         Recommencer la commande
                       </Link>
                     )}

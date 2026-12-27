@@ -3,7 +3,7 @@ import { BookOpen, Package, Plus } from "lucide-react";
 import FadeIn from "@/components/FadeIn";
 import BookNotice from "@/components/BookNotice";
 import { BOOK_ORDER, booksData } from "@/data/books";
-import { displayStatus, formatPrice, type Format, type Order, type Product } from "@/lib/shop";
+import { bookPath, displayStatus, formatPrice, type Format, type Order, type Product } from "@/lib/shop";
 import { bookshelf, teaser, type ShelfEntry } from "./bookshelf";
 import { StatusBadge } from "./ui";
 
@@ -12,7 +12,7 @@ const SectionTitle = ({ children }: { children: React.ReactNode }) => (
 );
 
 const Cover = ({ slug }: { slug: string }) => (
-  <Link to={`/livres/${slug}`} className="shrink-0">
+  <Link to={bookPath(slug)} className="shrink-0">
     <img
       src={booksData[slug].cover}
       alt={`Couverture de ${booksData[slug].title}`}
@@ -21,7 +21,7 @@ const Cover = ({ slug }: { slug: string }) => (
   </Link>
 );
 
-const preorderLink = (slug: string, format?: Format) => `/livres/${slug}/precommander${format ? `?format=${format}` : ""}`;
+const preorderLink = (slug: string, format?: Format) => `${bookPath(slug)}/precommander${format ? `?format=${format}` : ""}`;
 
 /** Un format possédé : statut, et ce qu'on peut en faire. */
 const OwnedFormat = ({ format, order, product }: { format: Format; order: Order; product?: Product }) => {
@@ -106,7 +106,7 @@ const SuggestionCard = ({ slug, product }: { slug: string; product: Product }) =
           >
             {product.ebook_status === "available" && !product.paper_price_cents ? "Acheter" : "Précommander"}
           </Link>
-          <Link to={`/livres/${slug}`} className="font-body text-xs tracking-[0.2em] uppercase text-muted-foreground hover:text-bordeaux">
+          <Link to={bookPath(slug)} className="font-body text-xs tracking-[0.2em] uppercase text-muted-foreground hover:text-bordeaux">
             En savoir plus
           </Link>
         </div>

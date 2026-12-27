@@ -1,6 +1,6 @@
 # MLH.ORION — site de Maëve Orion
 
-Code source de [mlhorion.com](https://mlhorion.com) : présentation, livres (Chaton, Hybris), Mètis, formation, services et contact.
+Code source de [mlhorion.com](https://mlhorion.com) : présentation, livres (L'orpheline, Hybris), Mètis, formation, services et contact.
 
 Fait avec Vite, React, TypeScript, Tailwind CSS et framer-motion.
 

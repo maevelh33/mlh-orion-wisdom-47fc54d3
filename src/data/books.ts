@@ -5,7 +5,7 @@ import hybrisPreface1 from "@/assets/hybris-preface-1.webp";
 import hybrisPreface2 from "@/assets/hybris-preface-2.webp";
 import sergueiBoard from "@/assets/serguei-board.jpg";
 import mehranBoard from "@/assets/mehran-board.jpg";
-import chatonCover from "@/assets/chaton-cover.webp";
+import orphelineCover from "@/assets/orpheline-cover.webp";
 import hybrisCoverAsset from "@/assets/hybris-cover.webp";
 import hybrisEsmeWarrold from "@/assets/hybris-esme-warrold.webp";
 import hybrisWolfgangWarrold from "@/assets/hybris-wolfgang-warrold.webp";
@@ -30,6 +30,7 @@ export interface Character {
 
 export interface BookData {
   title: string;
+  /** Identifiant du livre (table products). L'adresse de sa page est donnée par bookPath. */
   slug: string;
   cover?: string;
   insidePage?: string;
@@ -46,10 +47,11 @@ export interface BookData {
 }
 
 export const booksData: Record<string, BookData> = {
+  // « L'orpheline », anciennement « Chaton » : l'identifiant reste celui des commandes (voir bookPath).
   chaton: {
-    title: "Chaton",
+    title: "L'orpheline",
     slug: "chaton",
-    cover: chatonCover,
+    cover: orphelineCover,
     synopsis: [
       "Aline, une adolescente de dix-sept ans, refuse le sort que sa misère veut lui imposer. Orpheline, elle a été placée dans une famille d'accueil où elle est maltraitée. Plutôt que de subir ce traitement, elle prend la fuite, quitte à se retrouver seule dans les rues. Par hasard, elle croise Sergueï, un homme lié à la mafia russe ; la Bratva. Pour survivre, elle tente de gagner sa confiance… Mais peut-elle vraiment compter sur lui ? Est-il digne de confiance, ou va-t-il, comme tant d'autres, la décevoir ?",
       "Cependant, le destin se montre cruel : l'ami le plus proche de Sergueï n'est autre que Mehran. Aline, qui croyait l'avoir relégué à son passé, n'est pas heureuse de le revoir. Leur confrontation ravive d'anciennes blessures et met à nu tous les enjeux psychologiques qui sous-tendent leurs relations.",
