@@ -6,11 +6,12 @@ import FadeIn from "@/components/FadeIn";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { booksData } from "@/data/books";
+import { bookIdFromPath, bookPath } from "@/lib/shop";
 import BookNotice from "@/components/BookNotice";
 
 const BookDetail = () => {
   const { slug } = useParams<{ slug: string }>();
-  const book = slug ? booksData[slug] : undefined;
+  const book = slug ? booksData[bookIdFromPath(slug)] : undefined;
   const [isFlipped, setIsFlipped] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const pages = book?.insidePages ?? (book?.insidePage ? [book.insidePage] : []);
@@ -152,7 +153,7 @@ const BookDetail = () => {
                   ))}
                   {book.preorder && (
                     <Link
-                      to={`/livres/${book.slug}/precommander`}
+                      to={`${bookPath(book.slug)}/precommander`}
                       className={`inline-flex items-center gap-2 font-body text-sm tracking-[0.15em] uppercase px-6 py-2.5 transition-colors ${
                         book.slug === "hybris"
                           ? "border border-[#c9a84c] bg-[#14100a] text-[#f0d78c] hover:bg-[#2a2114]"

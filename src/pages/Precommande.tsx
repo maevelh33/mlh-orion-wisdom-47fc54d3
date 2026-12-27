@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, Check, ChevronDown, Lock, Package } from "lucide-r
 import FadeIn from "@/components/FadeIn";
 import { booksData } from "@/data/books";
 import { callApi } from "@/lib/api";
-import { formatPrice, priceFor, shippingFor, type Format, type ShippingZone } from "@/lib/shop";
+import { bookIdFromPath, bookPath, formatPrice, priceFor, shippingFor, type Format, type ShippingZone } from "@/lib/shop";
 import { useAuth } from "@/auth/AuthProvider";
 import { useProduct } from "@/shop/useShop";
 import { Eyebrow, Notice, PageShell, PrimaryButton } from "@/shop/ui";
@@ -26,7 +26,8 @@ const formats: { id: Format; label: string; icon: typeof Package; perks: string[
 ];
 
 const Precommande = () => {
-  const { slug = "" } = useParams();
+  const { slug: adresse = "" } = useParams();
+  const slug = bookIdFromPath(adresse);
   const [params] = useSearchParams();
   const book = booksData[slug];
   const { product, isLoading } = useProduct(slug);
@@ -49,7 +50,7 @@ const Precommande = () => {
   }
 
   // Format demandé par le lien (?format=ebook depuis l'espace client), sinon le livre papier
-  // s'il existe, sinon l'ebook (ex. Chaton, vendu seulement en ebook).
+  // s'il existe, sinon l'ebook (ex. L'orpheline, vendu seulement en ebook).
   const asked = params.get("format");
   const askedFormat: Format | null = asked === "ebook" || asked === "paper" ? asked : null;
   const format: Format =
@@ -75,7 +76,7 @@ const Precommande = () => {
   return (
     <PageShell wide>
       <Link
-        to={`/livres/${slug}`}
+        to={bookPath(slug)}
         className="inline-flex items-center gap-2 mb-10 font-body text-sm text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />

@@ -7,7 +7,7 @@ const ORDER = ["chaton", "hybris"];
 const forSale = () => true;
 
 describe("bookshelf", () => {
-  it("avec Hybris, propose Chaton", () => {
+  it("avec Hybris, propose L'orpheline", () => {
     const { owned, suggestions } = bookshelf([order({ product_id: "hybris", format: "paper" })], ORDER, forSale);
     expect(owned.map((e) => e.slug)).toEqual(["hybris"]);
     expect(owned[0].paper).toBeDefined();

@@ -38,9 +38,9 @@ describe("migration boutique", () => {
     expect(p).toMatchObject({ ebook_price_cents: 1500, paper_price_cents: 3399, ebook_status: "preorder" });
   });
 
-  it("ajoute Chaton en ebook seulement, à 12,50 €", async () => {
+  it("ajoute L'orpheline (identifiant « chaton ») en ebook seulement, à 12,50 €", async () => {
     const [p] = (await db.query("select * from public.products where id = 'chaton'")).rows as Record<string, unknown>[];
-    expect(p).toMatchObject({ title: "Chaton", ebook_price_cents: 1250, paper_price_cents: null, ebook_status: "preorder" });
+    expect(p).toMatchObject({ title: "L'orpheline", ebook_price_cents: 1250, paper_price_cents: null, ebook_status: "preorder" });
   });
 
   it("crée un profil et rattache les commandes du même e-mail à l'inscription", async () => {

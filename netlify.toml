@@ -44,6 +44,13 @@
   to = "/index.html"
   status = 200
 
+# « Chaton » est devenu « L'orpheline » : les anciens liens (page et précommande) suivent.
+[[redirects]]
+  from = "/livres/chaton/*"
+  to = "/livres/l-orpheline/:splat"
+  status = 301
+  force = true
+
 # Les adresses inconnues reçoivent dist/404.html (automatique sur Netlify),
 # qui renvoie vers l'application et sa page « Page introuvable ».
 
